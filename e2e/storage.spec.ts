@@ -85,7 +85,6 @@ test.describe("storage", () => {
 
     await expect(page.getByText("No scratch requests yet.")).toBeVisible();
     await expect(page.getByRole("tab", { name: "Quick check" })).toBeVisible();
-    await page.getByRole("button", { name: "Collections" }).click();
     await expandDemo(page);
     await row(page, "Auth").click();
     await expect(row(page, "Quick check")).toBeVisible();

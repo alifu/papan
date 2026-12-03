@@ -38,8 +38,8 @@ test.describe("advanced http", () => {
     await expect(page.getByText("Copied. Secret values are left as {{name}}.")).toBeVisible();
   });
 
-  test("imports a cURL command from the File menu into a new request", async ({ page }) => {
-    await page.getByRole("menuitem", { name: "File" }).click();
+  test("imports a cURL command from the More menu into a new request", async ({ page }) => {
+    await page.getByRole("menuitem", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Import cURL…" }).click();
     const dialog = page.getByRole("dialog", { name: "Import cURL" });
     await dialog.getByLabel("cURL command").fill(CURL);
@@ -49,7 +49,7 @@ test.describe("advanced http", () => {
   });
 
   test("keeps the proxy password write-only and shows the Proxy badge", async ({ page }) => {
-    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.getByRole("menuitem", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Network settings…" }).click();
     const dialog = page.getByRole("dialog", { name: "Network settings" });
     await dialog.getByLabel("Custom proxy").check();
@@ -60,7 +60,7 @@ test.describe("advanced http", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
     await expect(page.locator(".proxy-badge")).toBeVisible();
-    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.getByRole("menuitem", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Network settings…" }).click();
     const password = page.getByRole("dialog", { name: "Network settings" }).getByLabel("Password");
     await expect(password).toHaveValue("");

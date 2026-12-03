@@ -4,6 +4,8 @@ import { RequestEditor } from "../features/request/RequestEditor";
 import { WebhookTab } from "../features/webhooks/WebhookTab";
 import { Button } from "../ui/Button";
 import { shortcutLabel } from "../ui/platform";
+import { useLayoutStore } from "./layoutStore";
+import { MODULE_META } from "./modules";
 import { DiscardDialog } from "./DiscardDialog";
 import { TAB_PANEL_ID, tabButtonId } from "./TabStrip";
 import { useTabsStore, type Tab } from "./tabsStore";
@@ -14,6 +16,7 @@ function Welcome() {
       <h1>Welcome to Papan</h1>
       <p>Build, send and inspect API requests. Open a tab to get started.</p>
       <ul>
+        <li>{shortcutLabel("1")} to {shortcutLabel("4")} Switch module</li>
         <li>{shortcutLabel("N")} New tab</li>
         <li>{shortcutLabel("W")} Close tab</li>
         <li>{shortcutLabel("B")} Toggle sidebar</li>
@@ -55,27 +58,29 @@ export function TabPanel() {
   const tabs = useTabsStore((s) => s.tabs);
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const newTab = useTabsStore((s) => s.newTab);
+  const module = useLayoutStore((s) => s.activeModule);
   const active = tabs.find((t) => t.id === activeTabId);
 
   if (!active) {
+    const { emptyText } = MODULE_META[module];
     return (
-      <div
-        role="tabpanel"
-        id={TAB_PANEL_ID}
-        aria-label="No open tabs"
-        className="tabpanel"
-      >
-        <p className="empty-text">No open tabs.</p>
-        <Button icon="plus" label="New Tab" onClick={() => void newTab()} />
+      <div role="tabpanel" id={TAB_PANEL_ID} aria-label={emptyText} className="tabpanel">
+        <p className="empty-text">{emptyText}</p>
+        {module === "requests" ? (
+          <Button icon="plus" label="New Tab" onClick={() => void newTab()} />
+        ) : null}
       </div>
     );
   }
 
+  // Only the requests module has a tab strip to be labelled by.
+  const inStrip = module === "requests";
   return (
     <div
       role="tabpanel"
       id={TAB_PANEL_ID}
-      aria-labelledby={tabButtonId(active.id)}
+      aria-labelledby={inStrip ? tabButtonId(active.id) : undefined}
+      aria-label={inStrip ? undefined : active.title}
       className="tabpanel"
     >
       {renderTab(active)}

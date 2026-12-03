@@ -5,13 +5,11 @@
   --font-size: 12px;
   --font-size-small: 11px;
   --line-height: 16px;
-  --menubar-height: 22px;
-  --toolbar-height: 30px;
-  --statusbar-height: 22px;
+  --titlebar-height: 46px;
+  --statusbar-height: 28px;
   --tab-height: 24px;
-  --accordion-header-height: 24px;
   --splitter-size: 5px;
-  --rail-width: 24px;
+  --rail-width: 60px;
 }
 
 /* Light values are slightly darker than a plain white background needs, so text stays AA on --bg-hover. */

@@ -65,12 +65,4 @@ describe("EnvSwitcher", () => {
     await vi.waitFor(() => expect(api.secretStorageStatus).toHaveBeenCalled());
     expect(screen.queryByRole("status")).toBeNull();
   });
-
-  it("opens the variables manager", async () => {
-    showTab({ scope: "scratch", id: "s1" });
-    vi.mocked(api.readVariables).mockResolvedValue([]);
-    render(<EnvSwitcher />);
-    await userEvent.click(screen.getByRole("button", { name: "Variables…" }));
-    expect(await screen.findByRole("dialog", { name: "Variables" })).toBeVisible();
-  });
 });

@@ -1,13 +1,14 @@
 import type { KeyboardEvent } from "react";
 import { Button } from "../ui/Button";
 import { useRequestStore } from "../features/request/requestStore";
-import { useTabsStore } from "./tabsStore";
+import { moduleOf, useTabsStore } from "./tabsStore";
 
 export const TAB_PANEL_ID = "tab-panel";
 export const tabButtonId = (id: string): string => `tab-button-${id}`;
 
 export function TabStrip() {
-  const tabs = useTabsStore((s) => s.tabs);
+  const allTabs = useTabsStore((s) => s.tabs);
+  const tabs = allTabs.filter((t) => moduleOf(t) === "requests");
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const activateTab = useTabsStore((s) => s.activateTab);
   const closeTab = useTabsStore((s) => s.closeTab);

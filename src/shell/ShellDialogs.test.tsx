@@ -18,6 +18,9 @@ vi.mock("../features/postman/ExportPostmanDialog", () => ({
     <div>postman export {collectionId}</div>
   ),
 }));
+vi.mock("../features/environments/EnvManager", () => ({
+  EnvManager: () => <div>variables dialog</div>,
+}));
 vi.mock("../features/cookies/CookieManager", () => ({
   CookieManager: () => <div>cookie dialog</div>,
 }));
@@ -28,6 +31,12 @@ beforeEach(() => {
 });
 
 describe("ShellDialogs", () => {
+  it("shows the environments manager", () => {
+    useDialogsStore.setState({ open: "environments" });
+    render(<ShellDialogs />);
+    expect(screen.getByText("variables dialog")).toBeVisible();
+  });
+
   it("renders nothing when closed", () => {
     const { container } = render(<ShellDialogs />);
     expect(container).toBeEmptyDOMElement();

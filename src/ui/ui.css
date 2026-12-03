@@ -40,7 +40,7 @@
 }
 
 .menu-trigger {
-  height: var(--menubar-height);
+  height: 22px;
   padding: 0 10px;
   background: transparent;
   border: 0;
@@ -74,6 +74,21 @@
   background: transparent;
   border: 0;
   text-align: left;
+}
+
+.menu-end .menu-popup {
+  right: 0;
+  left: auto;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 2px 4px;
+  background: var(--border-subtle);
+}
+
+.menu-check {
+  margin-left: auto;
 }
 
 .menu-item:hover,

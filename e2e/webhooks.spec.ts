@@ -12,7 +12,7 @@ test.describe("webhooks", () => {
     await expect(page.getByText("No webhook listeners yet.")).toBeVisible();
     await page.getByRole("button", { name: "New Listener" }).click();
 
-    await expect(page.getByRole("tab", { name: "Webhook", exact: true })).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "Webhook", exact: true })).toBeVisible();
     await expect(page.getByText("No requests captured yet.")).toBeVisible();
 
     await page.getByRole("button", { name: "Start", exact: true }).click();
@@ -46,7 +46,7 @@ test.describe("webhooks", () => {
     await page.getByLabel("Path", { exact: true }).fill("/stripe");
     await page.getByLabel("Name", { exact: true }).fill("Stripe");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "Stripe", exact: true })).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "Stripe", exact: true })).toBeVisible();
   });
 
   test("stops a listener from the sidebar and deletes it", async ({ page }) => {
@@ -60,6 +60,6 @@ test.describe("webhooks", () => {
     await page.getByRole("menuitem", { name: "Actions for Webhook" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(page.getByText("No webhook listeners yet.")).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Webhook", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("tabpanel", { name: "Webhook", exact: true })).toHaveCount(0);
   });
 });

@@ -3,6 +3,7 @@ import { create } from "zustand";
 export type ShellDialog =
   | "network"
   | "cookies"
+  | "environments"
   | "import-curl"
   | "import-postman"
   | "export-postman"

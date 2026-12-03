@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon, type IconName } from "./icons";
 
 export interface MenuItem {
@@ -6,6 +6,10 @@ export interface MenuItem {
   readonly shortcut?: string;
   readonly onSelect: () => void;
   readonly disabled?: boolean;
+  /** Set on one-of-many items: the item becomes a radio and shows whether it is chosen. */
+  readonly checked?: boolean;
+  /** Starts a new group. */
+  readonly separatorBefore?: boolean;
 }
 
 export interface MenuProps {
@@ -82,21 +86,25 @@ export function Menu({ label, items, icon, className }: MenuProps) {
       {open ? (
         <div role="menu" aria-label={label} className="menu-popup">
           {items.map((item, index) => (
-            <button
-              key={item.label}
-              ref={(el) => {
-                itemRefs.current[index] = el;
-              }}
-              type="button"
-              role="menuitem"
-              className="menu-item"
-              disabled={item.disabled}
-              onKeyDown={(event) => handleKeyDown(event, index)}
-              onClick={() => select(item)}
-            >
-              <span>{item.label}</span>
-              {item.shortcut ? <span className="menu-shortcut">{item.shortcut}</span> : null}
-            </button>
+            <Fragment key={item.label}>
+              {item.separatorBefore ? <div role="separator" className="menu-separator" /> : null}
+              <button
+                ref={(el) => {
+                  itemRefs.current[index] = el;
+                }}
+                type="button"
+                role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={item.checked}
+                className="menu-item"
+                disabled={item.disabled}
+                onKeyDown={(event) => handleKeyDown(event, index)}
+                onClick={() => select(item)}
+              >
+                <span>{item.label}</span>
+                {item.shortcut ? <span className="menu-shortcut">{item.shortcut}</span> : null}
+                {item.checked ? <span className="menu-check" aria-hidden="true">✓</span> : null}
+              </button>
+            </Fragment>
           ))}
         </div>
       ) : null}

@@ -32,7 +32,7 @@ describe("TabPanel", () => {
     expect(
       screen.getByRole("heading", { name: "Welcome to Papan" }),
     ).toBeVisible();
-    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
   });
 
   it("renders the request editor for a request tab", async () => {

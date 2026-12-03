@@ -24,19 +24,19 @@ describe("MenuBar", () => {
     vi.unstubAllGlobals();
   });
 
-  it("File > New Tab opens a tab", async () => {
+  it("More > New Tab opens a tab", async () => {
     render(<MenuBar />);
-    await userEvent.click(screen.getByRole("menuitem", { name: "File" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "More" }));
     await userEvent.click(screen.getByRole("menuitem", { name: /New Tab/ }));
     await vi.waitFor(() =>
       expect(useTabsStore.getState().tabs).toHaveLength(2),
     );
   });
 
-  it("File > Close Tab closes the active tab and is a no-op with none", async () => {
+  it("More > Close Tab closes the active tab and is a no-op with none", async () => {
     render(<MenuBar />);
     for (const expected of [0, 0]) {
-      await userEvent.click(screen.getByRole("menuitem", { name: "File" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "More" }));
       await userEvent.click(
         screen.getByRole("menuitem", { name: /Close Tab/ }),
       );
@@ -44,9 +44,9 @@ describe("MenuBar", () => {
     }
   });
 
-  it("View > Toggle Sidebar collapses the sidebar", async () => {
+  it("More > Toggle Sidebar collapses the sidebar", async () => {
     render(<MenuBar />);
-    await userEvent.click(screen.getByRole("menuitem", { name: "View" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "More" }));
     await userEvent.click(
       screen.getByRole("menuitem", { name: /Toggle Sidebar/ }),
     );
@@ -54,16 +54,16 @@ describe("MenuBar", () => {
   });
 
   it.each([
-    ["File", /Import cURL/, "import-curl"],
-    ["File", /Import Postman/, "import-postman"],
-    ["File", /Export to Postman/, "export-postman"],
-    ["File", /Clone Repository/, "clone-git"],
-    ["Edit", /Network settings/, "network"],
-    ["Request", /Manage cookies/, "cookies"],
-  ])("%s menu opens the %s dialog", async (menu, item, dialog) => {
+    [/Import cURL/, "import-curl"],
+    [/Import Postman/, "import-postman"],
+    [/Export to Postman/, "export-postman"],
+    [/Clone Repository/, "clone-git"],
+    [/Network settings/, "network"],
+    [/Manage cookies/, "cookies"],
+  ])("More menu %s opens the %s dialog", async (item, dialog) => {
     useDialogsStore.setState({ open: null });
     render(<MenuBar />);
-    await userEvent.click(screen.getByRole("menuitem", { name: menu }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "More" }));
     await userEvent.click(screen.getByRole("menuitem", { name: item }));
     expect(useDialogsStore.getState().open).toBe(dialog);
   });
