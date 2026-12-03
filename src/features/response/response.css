@@ -11,12 +11,13 @@
 }
 
 .search-mark {
-  background: #ffe97a;
+  background: var(--accent-subtle);
   color: inherit;
 }
 
 .search-mark-current {
-  background: #ffb347;
+  background: var(--accent-default);
+  color: var(--accent-on);
 }
 
 .json-tree,
@@ -30,11 +31,10 @@
 .json-toggle {
   width: 16px;
   padding: 0;
-  cursor: default;
 }
 
 .json-key {
-  color: var(--color-selected-bg);
+  color: var(--syntax-key);
 }
 
 .json-summary {

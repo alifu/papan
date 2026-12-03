@@ -7,10 +7,6 @@
   background: var(--button-bg);
   border: 1px solid var(--color-control-border);
   border-radius: 3px;
-  box-shadow:
-    inset 1px 1px 0 var(--color-bevel-light),
-    inset -1px -1px 0 var(--color-bevel-dark);
-  cursor: default;
 }
 
 .btn:hover {
@@ -21,9 +17,6 @@
 .btn[aria-pressed="true"],
 .btn-checked {
   background: var(--button-active-bg);
-  box-shadow:
-    inset 1px 1px 0 var(--color-bevel-dark),
-    inset -1px -1px 0 var(--color-bevel-light);
 }
 
 .splitter {
@@ -52,7 +45,6 @@
   background: transparent;
   border: 0;
   color: var(--color-header-strong-text);
-  cursor: default;
 }
 
 .menu-trigger:hover,
@@ -82,7 +74,6 @@
   background: transparent;
   border: 0;
   text-align: left;
-  cursor: default;
 }
 
 .menu-item:hover,
@@ -138,7 +129,6 @@
   background: transparent;
   border: 0;
   color: inherit;
-  cursor: default;
   line-height: 1;
 }
 
@@ -219,7 +209,6 @@
   border: 1px solid var(--color-border);
   border-bottom: 0;
   border-radius: 3px 3px 0 0;
-  cursor: default;
 }
 
 .tabs-tab[aria-selected="true"] {

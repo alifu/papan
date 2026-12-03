@@ -1,26 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { THEME_MODES } from "./themeStore";
 
-// Vitest blanks CSS module imports (even ?raw), so read the file directly (vitest runs from the repo root).
+// Vitest blanks CSS module imports (even ?raw), so read the files directly (vitest runs from the repo root).
 const tokensCss = readFileSync("src/theme/tokens.css", "utf8");
+const legacyCss = readFileSync("src/theme/legacy.css", "utf8");
 
-const MIN_CONTRAST = 4.5;
-const LIGHT_SELECTOR = ':root,\n:root[data-theme="light"] {';
-const DARK_SELECTOR = ':root[data-theme="dark"] {';
+const MIN_TEXT_CONTRAST = 4.5;
+const MIN_NON_TEXT_CONTRAST = 3;
 
-type TokenMap = Readonly<Record<string, readonly string[]>>;
+type TokenMap = Readonly<Record<string, string>>;
 
-function blockAfter(selector: string): string {
-  const start = tokensCss.indexOf(selector);
+function parseTokens(css: string, selector: string): TokenMap {
+  const start = css.indexOf(selector);
   if (start < 0) throw new Error(`missing ${selector}`);
-  return tokensCss.slice(start, tokensCss.indexOf("}", start));
+  const block = css.slice(start, css.indexOf("}", start));
+  return Object.fromEntries(
+    [...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]),
+  );
 }
 
-function parseTokens(block: string): TokenMap {
-  const entries = [...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(
-    ([, name, value]) => [name, value.match(/#[0-9A-Fa-f]{6}/g) ?? []] as const,
-  );
-  return Object.fromEntries(entries);
+function resolveColor(tokens: TokenMap, name: string): string {
+  const value = tokens[name];
+  if (value === undefined) throw new Error(`undefined token ${name}`);
+  const alias = /^var\((--[\w-]+)\)$/.exec(value);
+  if (alias) return resolveColor(tokens, alias[1]);
+  if (!/^#[0-9A-Fa-f]{6}$/.test(value)) throw new Error(`${name} is not a colour: ${value}`);
+  return value;
 }
 
 function luminance(hex: string): number {
@@ -36,53 +42,92 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const SYNTAX_TOKENS = [
-  "--syntax-key",
-  "--syntax-string",
-  "--syntax-number",
-  "--syntax-keyword",
-  "--syntax-tag",
-  "--syntax-comment",
-  "--syntax-var-ok",
-  "--syntax-var-secret",
-  "--syntax-var-dynamic",
+const SURFACES = [
+  "--bg-app",
+  "--bg-sidebar",
+  "--bg-panel",
+  "--bg-elevated",
+  "--bg-input",
+  "--bg-hover",
+  "--bg-selected",
+  "--accent-subtle",
 ] as const;
 
-const TIMING_TOKENS = ["--timing-dns", "--timing-connect", "--timing-wait", "--timing-download"] as const;
+const FOREGROUNDS = [
+  "--text-primary",
+  "--text-secondary",
+  "--text-muted",
+  "--accent-default",
+  "--method-get",
+  "--method-post",
+  "--method-put",
+  "--method-patch",
+  "--method-delete",
+  "--status-success",
+  "--status-error",
+  "--status-info",
+  "--code-key",
+  "--code-string",
+  "--code-number",
+  "--code-punct",
+] as const;
 
-const PAIRS: ReadonlyArray<readonly [string, readonly string[]]> = [
+const SYNTAX = ["key", "string", "number", "keyword", "tag", "comment", "var-ok", "var-secret", "var-dynamic"];
+const TIMING = ["dns", "connect", "wait", "download"];
+
+/** Names the not-yet-migrated modules still use; removed together with legacy.css. */
+const LEGACY_PAIRS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["--color-text", ["--color-panel-bg", "--color-content-bg", "--color-status-bg", "--toolbar-bg", "--button-bg", "--button-hover-bg", "--button-active-bg"]],
-  ["--color-text-muted", ["--color-panel-bg", "--color-content-bg"]],
+  ["--color-text-muted", ["--color-panel-bg", "--color-content-bg", "--button-hover-bg", "--color-selected-bg"]],
   ["--color-header-text", ["--header-bg", "--color-tab-active-bg"]],
   ["--color-header-strong-text", ["--header-strong-bg"]],
   ["--color-selected-text", ["--color-selected-bg"]],
   ["--color-error-text", ["--color-status-bg", "--color-content-bg"]],
-  ...SYNTAX_TOKENS.map((token) => [token, ["--color-content-bg"]] as const),
-  ...TIMING_TOKENS.map((token) => [token, ["--color-content-bg", "--color-panel-bg"]] as const),
+  ...SYNTAX.map((n) => [`--syntax-${n}`, ["--color-content-bg"]] as const),
+  ...TIMING.map((n) => [`--timing-${n}`, ["--color-content-bg", "--color-panel-bg"]] as const),
 ];
 
-const themes: ReadonlyArray<readonly [string, TokenMap]> = [
-  ["light", parseTokens(blockAfter(LIGHT_SELECTOR))],
-  ["dark", parseTokens(blockAfter(DARK_SELECTOR))],
+const cross = (pairs: ReadonlyArray<readonly [string, readonly string[]]>) =>
+  pairs.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const));
+
+const TEXT_PAIRS = [
+  ...cross(FOREGROUNDS.map((fg) => [fg, SURFACES] as const)),
+  ...cross([["--accent-on", ["--accent-default", "--accent-hover"]]]),
+  ...cross(LEGACY_PAIRS),
 ];
+
+const SHIPPED_THEMES = THEME_MODES.filter((mode) => mode !== "system");
+const SELECTORS: Readonly<Record<string, string>> = {
+  light: ':root,\n:root[data-theme="light"] {',
+  dark: ':root[data-theme="dark"] {',
+};
+
+const themes = SHIPPED_THEMES.map((name) => [name, parseTokens(tokensCss, SELECTORS[name])] as const);
+const legacy = parseTokens(legacyCss, ":root {");
 
 describe("theme tokens", () => {
-  it("define the same token names in both themes", () => {
-    const [light, dark] = themes.map(([, tokens]) => Object.keys(tokens).sort());
-    expect(light).toEqual(dark);
-    expect(light.length).toBeGreaterThan(20);
+  it("define the same token names in every shipped theme", () => {
+    const [first, ...rest] = themes.map(([, tokens]) => Object.keys(tokens).sort());
+    expect(first.length).toBeGreaterThan(20);
+    for (const names of rest) expect(names).toEqual(first);
   });
 
-  describe.each(themes)("%s contrast", (_name, tokens) => {
-    it.each(PAIRS.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const)))(
-      "%s on %s meets AA at every gradient stop",
-      (fg, bg) => {
-        const [fgColor] = tokens[fg];
-        expect(tokens[bg].length).toBeGreaterThan(0);
-        for (const stop of tokens[bg]) {
-          expect(contrast(fgColor, stop)).toBeGreaterThanOrEqual(MIN_CONTRAST);
-        }
-      },
-    );
+  it("ship no theme blocks beyond the shipped themes", () => {
+    const declared = [...tokensCss.matchAll(/\[data-theme="([\w-]+)"\]/g)].map(([, name]) => name);
+    expect(declared.sort()).toEqual([...SHIPPED_THEMES].sort());
+  });
+
+  describe.each(themes)("%s contrast", (_name, themeTokens) => {
+    const tokens = { ...themeTokens, ...legacy };
+
+    it.each(TEXT_PAIRS)("%s on %s meets AA", (fg, bg) => {
+      expect(contrast(resolveColor(tokens, fg), resolveColor(tokens, bg))).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    });
+
+    it.each(SURFACES)("focus ring is visible on %s", (bg) => {
+      expect(contrast(resolveColor(tokens, "--focus-ring"), resolveColor(tokens, bg))).toBeGreaterThanOrEqual(
+        MIN_NON_TEXT_CONTRAST,
+      );
+    });
   });
 });

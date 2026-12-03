@@ -2,7 +2,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace';
+const MONO = "var(--font-mono)";
 
 /** Built only from CSS variables, so light and dark follow the app theme. */
 const highlightStyle = HighlightStyle.define([
@@ -17,13 +17,13 @@ const highlightStyle = HighlightStyle.define([
 
 const editorTheme = EditorView.theme({
   "&": { color: "var(--color-text)", backgroundColor: "var(--color-content-bg)", height: "100%" },
-  "&.cm-focused": { outline: "1px solid var(--color-focus)" },
+  "&.cm-focused": { outline: "2px solid var(--focus-ring)", outlineOffset: "-2px" },
   ".cm-scroller": { fontFamily: MONO, fontSize: "var(--font-size)", lineHeight: "var(--line-height)", overflow: "auto" },
   ".cm-content": { caretColor: "var(--color-text)", padding: "2px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-text)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
-    backgroundColor: "var(--color-selected-bg)",
-    opacity: "0.35",
+    backgroundColor: "var(--accent-default)",
+    opacity: "0.25",
   },
   ".cm-matchingBracket": { outline: "1px solid var(--color-control-border)", backgroundColor: "transparent" },
   ".var-ok": { color: "var(--syntax-var-ok)", fontWeight: "bold" },
@@ -33,8 +33,8 @@ const editorTheme = EditorView.theme({
     color: "var(--color-error-text)",
     textDecoration: "underline wavy",
   },
-  ".search-mark": { backgroundColor: "var(--color-splitter-hover)", color: "var(--color-text)" },
-  ".search-mark-current": { backgroundColor: "var(--color-selected-bg)", color: "var(--color-selected-text)" },
+  ".search-mark": { backgroundColor: "var(--accent-subtle)", color: "var(--text-primary)" },
+  ".search-mark-current": { backgroundColor: "var(--accent-default)", color: "var(--accent-on)" },
   ".cm-tooltip": {
     border: "1px solid var(--color-control-border)",
     backgroundColor: "var(--color-content-bg)",

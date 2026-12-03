@@ -27,6 +27,28 @@ button {
 }
 
 :focus-visible {
-  outline: 1px dotted var(--color-focus);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Rows and tabs sit flush in scrolling or clipping containers, so their ring is drawn inside. */
+:is(.tree-row, .capture-row, .history-item, .scratch-open, .accordion-header, [role="tab"]):focus-visible {
   outline-offset: -2px;
+}
+
+button,
+select,
+summary,
+input[type="checkbox"],
+input[type="radio"],
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="treeitem"] {
+  cursor: pointer;
+}
+
+:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
 }

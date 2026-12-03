@@ -16,7 +16,7 @@
   gap: 4px;
   height: 20px;
   padding-right: 2px;
-  cursor: default;
+  cursor: pointer;
   white-space: nowrap;
 }
 
@@ -25,8 +25,8 @@
 }
 
 .tree-row:focus-visible {
-  outline: 1px dotted var(--color-focus);
-  outline-offset: -1px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .tree-label {

@@ -23,7 +23,7 @@ test.describe("shell", () => {
     await page.goto("/");
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(43, 43, 43)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(13, 14, 16)");
     await page.screenshot({ path: "test-results/shell-dark.png", fullPage: true });
 
     await page.getByRole("radio", { name: "Light" }).click();
@@ -32,6 +32,21 @@ test.describe("shell", () => {
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  });
+
+  test("uses the bundled fonts, a 2px focus ring and a pointer on controls", async ({ page }) => {
+    await page.goto("/");
+
+    const control = page.getByRole("toolbar", { name: "Main" }).getByRole("button", { name: "New Tab" });
+    await expect(control).toHaveCSS("cursor", "pointer");
+    await page.keyboard.press("Tab");
+    await expect(page.locator(":focus-visible")).toHaveCSS("outline-style", "solid");
+    await expect(page.locator(":focus-visible")).toHaveCSS("outline-width", "2px");
+    const loaded = await page.evaluate(async () => {
+      const faces = await document.fonts.load('12px "Atkinson Hyperlegible Next Variable"');
+      return faces.length;
+    });
+    expect(loaded).toBeGreaterThan(0);
   });
 
   test("resizes and collapses the sidebar", async ({ page }) => {

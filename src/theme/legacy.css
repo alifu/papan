@@ -1,0 +1,40 @@
+/* Old token names, mapped to the new ones. Migrate a module's CSS, then delete its names here; delete the file with the last. */
+:root {
+  --font-family: var(--font-ui);
+  --color-app-bg: var(--bg-app);
+  --color-panel-bg: var(--bg-sidebar);
+  --color-content-bg: var(--bg-panel);
+  --color-text: var(--text-primary);
+  --color-text-muted: var(--text-secondary);
+  --color-border: var(--border-subtle);
+  --color-control-border: var(--border-strong);
+  --header-bg: var(--bg-sidebar);
+  --color-header-text: var(--text-primary);
+  --header-strong-bg: var(--bg-sidebar);
+  --color-header-strong-text: var(--text-primary);
+  --toolbar-bg: var(--bg-sidebar);
+  --button-bg: var(--bg-input);
+  --button-hover-bg: var(--bg-hover);
+  --button-active-bg: var(--bg-selected);
+  --color-selected-bg: var(--bg-selected);
+  --color-selected-text: var(--text-primary);
+  --color-tab-active-bg: var(--bg-panel);
+  --color-status-bg: var(--bg-sidebar);
+  --color-error-text: var(--status-error);
+  --color-focus: var(--focus-ring);
+  --color-splitter: var(--border-subtle);
+  --color-splitter-hover: var(--accent-default);
+  --syntax-key: var(--code-key);
+  --syntax-string: var(--code-string);
+  --syntax-number: var(--code-number);
+  --syntax-keyword: var(--method-patch);
+  --syntax-tag: var(--method-delete);
+  --syntax-comment: var(--text-muted);
+  --syntax-var-ok: var(--accent-default);
+  --syntax-var-secret: var(--method-post);
+  --syntax-var-dynamic: var(--method-patch);
+  --timing-dns: var(--status-info);
+  --timing-connect: var(--method-patch);
+  --timing-wait: var(--method-post);
+  --timing-download: var(--status-success);
+}
