@@ -27,3 +27,15 @@ describe("Button", () => {
     expect(container.querySelector("svg")).toBeNull();
   });
 });
+
+describe("Button looks", () => {
+  it("marks the primary action", () => {
+    render(<Button label="Send" variant="primary" />);
+    expect(screen.getByRole("button", { name: "Send" })).toHaveClass("btn", "btn-primary");
+  });
+
+  it("marks an icon-only button", () => {
+    render(<Button icon="close" aria-label="Close" />);
+    expect(screen.getByRole("button", { name: "Close" })).toHaveClass("btn-icon");
+  });
+});

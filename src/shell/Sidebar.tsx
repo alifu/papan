@@ -6,38 +6,15 @@ import { MocksPanel } from "../features/mocks/MocksPanel";
 import { ScratchPanel } from "../features/scratch/ScratchPanel";
 import { WebhooksPanel } from "../features/webhooks/WebhooksPanel";
 import { Button } from "../ui/Button";
-import { Icon, type IconName } from "../ui/icons";
+import { TreeGroup, type TreeGroupProps } from "../ui/TreeGroup";
 import { useDialogsStore } from "./dialogsStore";
 import { useLayoutStore, type Module, type SidebarGroup } from "./layoutStore";
 import { MODULE_META } from "./modules";
 
-interface GroupProps {
-  readonly group: SidebarGroup;
-  readonly label: string;
-  readonly icon: IconName;
-  readonly children: ReactNode;
-}
-
-function Group({ group, label, icon, children }: GroupProps) {
+function Group({ group, ...props }: Omit<TreeGroupProps, "open" | "onToggle"> & { readonly group: SidebarGroup }) {
   const open = useLayoutStore((s) => s.openGroups.includes(group));
   const toggle = useLayoutStore((s) => s.toggleGroup);
-  const buttonId = `sidebar-group-${group}`;
-  return (
-    <section className="sidebar-group">
-      <h3>
-        <button type="button" id={buttonId} aria-expanded={open} onClick={() => toggle(group)}>
-          <Icon name={open ? "chevron-down" : "chevron-right"} />
-          <Icon name={icon} />
-          <span>{label}</span>
-        </button>
-      </h3>
-      {open ? (
-        <div role="region" aria-labelledby={buttonId} className="sidebar-group-body">
-          {children}
-        </div>
-      ) : null}
-    </section>
-  );
+  return <TreeGroup {...props} open={open} onToggle={() => toggle(group)} />;
 }
 
 function RequestsSidebar() {

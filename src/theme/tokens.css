@@ -44,6 +44,10 @@
   --code-string: #38721D;
   --code-number: var(--accent-default);
   --code-punct: var(--text-muted);
+  --toggle-off: var(--text-muted);
+  --toggle-knob-on: var(--accent-on);
+  --toggle-knob-off: #FFFFFF;
+  --shadow-float: 0 8px 24px rgb(29 27 24 / 16%);
   --canvas-dot: #D8D1C5;
   --focus-ring: var(--accent-default);
 }
@@ -78,6 +82,10 @@
   --code-string: #A9D48C;
   --code-number: var(--accent-default);
   --code-punct: var(--text-muted);
+  --toggle-off: var(--border-strong);
+  --toggle-knob-on: var(--accent-on);
+  --toggle-knob-off: #FFFFFF;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 45%);
   --canvas-dot: #2A2B31;
   --focus-ring: var(--accent-default);
 }

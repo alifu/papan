@@ -14,8 +14,12 @@ import "./shell/shell.css";
 // Set the theme before the first render to avoid a wrong-theme flash.
 applyTheme(resolveTheme(useThemeStore.getState().mode, readSystemTheme()));
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
+const render = (view: React.ReactNode) => root.render(<React.StrictMode>{view}</React.StrictMode>);
+
+// The component gallery is a development page; the import is dropped from production builds.
+if (import.meta.env.DEV && window.location.pathname === "/dev/components") {
+  void import("./dev/ComponentGallery").then(({ ComponentGallery }) => render(<ComponentGallery />));
+} else {
+  render(<App />);
+}

@@ -62,7 +62,12 @@ export function Tabs({ tabs, selectedId, onSelect, label, children }: TabsProps)
               onKeyDown={(event) => onKeyDown(event, index)}
             >
               {tab.label}
-              {tab.count !== undefined && tab.count > 0 ? ` (${tab.count})` : ""}
+              {tab.count !== undefined && tab.count > 0 ? (
+                <>
+                  {" "}
+                  <span className="tabs-count">{tab.count}</span>
+                </>
+              ) : null}
             </button>
           );
         })}

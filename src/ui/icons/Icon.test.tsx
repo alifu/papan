@@ -5,11 +5,11 @@ import { GLYPHS } from "./glyphs";
 import { ICON_NAMES, type IconName } from "./names";
 
 const EXPECTED_NAMES: readonly IconName[] = [
-  "folder", "folder-open", "request-http", "request-graphql", "request-grpc", "request-soap",
-  "request-ws", "webhook", "environment", "git", "mock", "journey", "play", "stop", "plus",
+  "folder", "folder-open", "webhook", "environment", "git", "mock", "journey", "play", "stop", "plus",
   "close", "settings", "sun", "moon", "chevron-left", "chevron-right", "chevron-down",
   "search", "history", "send", "sidebar", "more", "download", "note", "window-minimize",
   "window-maximize",
+  "copy", "clock", "check", "lock", "database", "loader", "globe", "filter", "grpc", "fit",
 ];
 
 const DEFAULT_SIZE = "16";

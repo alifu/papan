@@ -32,7 +32,7 @@ button {
 }
 
 /* Rows and tabs sit flush in scrolling or clipping containers, so their ring is drawn inside. */
-:is(.tree-row, .capture-row, .history-item, .scratch-open, .sidebar-group h3 button, .statusbar-item, [role="tab"]):focus-visible {
+:is(.tree-row, .capture-row, .history-item, .scratch-open, .tree-group h3 button, .statusbar-item, [role="tab"]):focus-visible {
   outline-offset: -2px;
 }
 

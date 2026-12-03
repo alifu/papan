@@ -1,10 +1,10 @@
 import { useState } from "react";
 import type { ScratchItem } from "../../ipc/bindings";
 import { useTabsStore } from "../../shell/tabsStore";
-import { Icon } from "../../ui/icons";
 import { Menu } from "../../ui/Menu";
+import { MethodBadge } from "../../ui/MethodBadge";
 import { NameDialog } from "../collections/NameDialog";
-import { kindBadge, kindIcon, REQUEST_KIND_OPTIONS } from "../collections/requestKind";
+import { kindBadge, REQUEST_KIND_OPTIONS } from "../collections/requestKind";
 import { scratchLocation } from "../locations";
 import { MoveToCollectionDialog } from "./MoveToCollectionDialog";
 import { useScratchStore } from "./scratchStore";
@@ -43,9 +43,8 @@ export function ScratchPanel() {
                 className="scratch-open"
                 onClick={() => useTabsStore.getState().openRequest(scratchLocation(item.id), item.name)}
               >
-                <Icon name={kindIcon(item.kind)} />
+                <MethodBadge method={kindBadge(item.kind, item.method) ?? ""} />
                 <span className="tree-label">{item.name}</span>
-                <span className="tree-method">{kindBadge(item.kind, item.method)}</span>
               </button>
               <Menu
                 label={`Actions for ${item.name}`}

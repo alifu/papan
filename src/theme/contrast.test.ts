@@ -72,6 +72,12 @@ const FOREGROUNDS = [
   "--code-punct",
 ] as const;
 
+/** Knob against its track, in both switch states. */
+const TOGGLE_PAIRS = [
+  ["--toggle-knob-on", "--accent-default"],
+  ["--toggle-knob-off", "--toggle-off"],
+] as const;
+
 const SYNTAX = ["key", "string", "number", "keyword", "tag", "comment", "var-ok", "var-secret", "var-dynamic"];
 const TIMING = ["dns", "connect", "wait", "download"];
 
@@ -122,6 +128,10 @@ describe("theme tokens", () => {
 
     it.each(TEXT_PAIRS)("%s on %s meets AA", (fg, bg) => {
       expect(contrast(resolveColor(tokens, fg), resolveColor(tokens, bg))).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    });
+
+    it.each(TOGGLE_PAIRS)("switch %s on %s is visible", (knob, track) => {
+      expect(contrast(resolveColor(tokens, knob), resolveColor(tokens, track))).toBeGreaterThanOrEqual(MIN_NON_TEXT_CONTRAST);
     });
 
     it.each(SURFACES)("focus ring is visible on %s", (bg) => {

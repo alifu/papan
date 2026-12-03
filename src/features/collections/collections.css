@@ -36,11 +36,6 @@
   text-overflow: ellipsis;
 }
 
-.tree-method {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-}
-
 .tree-invalid .tree-label,
 .tree-missing .tree-label {
   color: var(--color-error-text);

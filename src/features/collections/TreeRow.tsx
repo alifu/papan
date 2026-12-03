@@ -1,8 +1,9 @@
 import type { DragEvent } from "react";
 import { Icon } from "../../ui/icons";
 import { Menu } from "../../ui/Menu";
+import { MethodBadge } from "../../ui/MethodBadge";
 import { menuItemsFor, type RowActions } from "./rowMenu";
-import { kindBadge, kindIcon } from "./requestKind";
+import { kindBadge } from "./requestKind";
 import type { TreeRowModel } from "./treeRows";
 
 export interface TreeRowProps {
@@ -16,9 +17,10 @@ export interface TreeRowProps {
   readonly onDrop: (row: TreeRowModel, event: DragEvent) => void;
 }
 
-function rowIcon(row: TreeRowModel) {
-  if (row.kind === "request") return kindIcon(row.requestKind);
-  return row.expanded ? "folder-open" : "folder";
+/** Requests lead with their method, everything else with a folder. */
+function RowLead({ row }: { readonly row: TreeRowModel }) {
+  if (row.kind !== "request") return <Icon name={row.expanded ? "folder-open" : "folder"} />;
+  return <MethodBadge method={kindBadge(row.requestKind, row.method) ?? ""} />;
 }
 
 export function TreeRow({
@@ -35,7 +37,6 @@ export function TreeRow({
   const classes = ["tree-row", `tree-${row.kind}`, !row.available ? "tree-missing" : ""]
     .filter(Boolean)
     .join(" ");
-  const badge = kindBadge(row.requestKind, row.method);
   const label = row.available ? row.name : `${row.name} (missing)`;
   return (
     <div
@@ -54,9 +55,8 @@ export function TreeRow({
       onDragOver={(event) => onDragOver(row, event)}
       onDrop={(event) => onDrop(row, event)}
     >
-      <Icon name={rowIcon(row)} />
+      <RowLead row={row} />
       <span className="tree-label">{label}</span>
-      {badge ? <span className="tree-method">{badge}</span> : null}
       {/* The menu must not trigger row activation or tree key handling. */}
       <span
         className="tree-menu-slot"
