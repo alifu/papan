@@ -11,6 +11,8 @@ import { WebhookHeader } from "./WebhookHeader";
 import { NothingSelected } from "./WebhookStates";
 import { useWebhookStore } from "./webhookStore";
 import "./webhooks.css";
+import { ConfirmDialog } from "../collections/ConfirmDialog";
+import type { WebhookBind } from "../../ipc/bindings";
 
 const NONE: readonly never[] = [];
 
@@ -44,6 +46,7 @@ export function WebhookTab({ webhookId }: { readonly webhookId: string }) {
   const { captures, selectedId, select } = useSelectedCapture(webhookId);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusPort, setFocusPort] = useState(false);
+  const [askNetwork, setAskNetwork] = useState(false);
 
   useEffect(() => {
     void useWebhookStore.getState().loadCaptures(webhookId);
@@ -55,6 +58,8 @@ export function WebhookTab({ webhookId }: { readonly webhookId: string }) {
   const state = listenerState(listener, failure);
   const listening = state.kind === "listening";
   const allInterfaces = config.bind === "all_interfaces";
+
+  const bind = (to: WebhookBind) => void store.save({ ...config, bind: to });
 
   const copyUrl = async () => {
     if (!url) return;
@@ -78,7 +83,7 @@ export function WebhookTab({ webhookId }: { readonly webhookId: string }) {
         canClear={captures.length > 0 || listener.unmatched > 0}
         leadWithStart={state.kind === "stopped" && captures.length === 0}
         onCopy={() => void copyUrl()}
-        onBind={(all) => void store.save({ ...config, bind: all ? "all_interfaces" : "loopback" })}
+        onBind={(all) => (all ? setAskNetwork(true) : bind("loopback"))}
         onClear={() => void store.clearCaptures(webhookId)}
         onSettings={() => {
           setFocusPort(false);
@@ -86,6 +91,18 @@ export function WebhookTab({ webhookId }: { readonly webhookId: string }) {
         }}
         onToggle={() => void (listening ? store.stop(webhookId) : store.start(webhookId))}
       />
+      {askNetwork ? (
+        <ConfirmDialog
+          title="Open to your network?"
+          message={LAN_WARNING}
+          confirmLabel="Open to network"
+          onConfirm={() => {
+            setAskNetwork(false);
+            bind("all_interfaces");
+          }}
+          onClose={() => setAskNetwork(false)}
+        />
+      ) : null}
       {url ? <p className="webhook-hint">{tunnelHint(url)}</p> : null}
       {allInterfaces && !settingsOpen ? (
         <p className="webhook-warning" role="note">

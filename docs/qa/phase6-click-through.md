@@ -39,13 +39,13 @@ None.
 | menuitem "Actions for Webhook" | screen changed |
 | separator "Resize sidebar" | screen changed |
 | button "Copy listener URL" | calls clipboard; screen changed |
-| switch "All interfaces" | calls save_webhook; screen changed |
+| switch "All interfaces" | screen changed |
 | button "Clear captures" | calls clear_captures; screen changed |
 | button "Settings" | field value changed; screen changed |
 | button "Stop listener" | calls stop_webhook; screen changed |
 | button "Filter captures" | field value changed; screen changed |
-| button "DEL/hooks/117:29:58 · 2 B · application/json" | already selected |
-| button "POST/hooksnew17:29:58 · 8 B · application/json" | calls read_capture; screen changed |
+| button "DEL/hooks/106:06:20 · 2 B · application/json" | already selected |
+| button "POST/hooksnew06:06:20 · 8 B · application/json" | calls read_capture; screen changed |
 | button "Copy as cURL" | calls clipboard; screen changed |
 | button "Replay as new request" | calls replay_capture, list_scratch, effective_variables, read_request; field value changed; screen changed |
 | tab "Body" | already selected |
@@ -75,7 +75,7 @@ None.
 | button "Clear" | disabled |
 | treeitem "Demo API" | screen changed |
 | menuitem "Actions for Demo API" | screen changed |
-| treeitem "Health" | calls list_environments, effective_variables, read_request, git_status; field value changed; screen changed |
+| treeitem "Health" | calls list_environments, git_status, effective_variables, read_request; field value changed; screen changed |
 | menuitem "Actions for Health" | screen changed |
 | treeitem "Auth" | screen changed |
 | menuitem "Actions for Auth" | screen changed |
@@ -235,29 +235,29 @@ None.
 | Control | Result |
 |---|---|
 | select "Environment" | disabled |
-| menuitem "Theme" | calls grpc_schema; screen changed |
+| menuitem "Theme" | screen changed |
 | menuitem "More" | calls grpc_schema; screen changed |
 | button "Requests" | calls grpc_schema; screen changed |
 | button "Mocks" | calls list_mocks; field value changed; screen changed |
 | button "Journeys" | calls list_journeys; field value changed; screen changed |
 | button "Webhooks" | field value changed; screen changed |
-| button "Collapse sidebar" | calls grpc_schema; field value changed; screen changed |
-| button "Environments" | calls read_variables, grpc_schema; field value changed; screen changed |
-| menuitem "Add collection" | calls grpc_schema; screen changed |
-| input "Filter collections" | calls grpc_schema; field value changed; screen changed |
-| button "Scratch2" | calls grpc_schema; screen changed |
-| menuitem "New Request" | calls grpc_schema; screen changed |
+| button "Collapse sidebar" | field value changed; screen changed |
+| button "Environments" | calls read_variables; field value changed; screen changed |
+| menuitem "Add collection" | screen changed |
+| input "Filter collections" | field value changed; screen changed |
+| button "Scratch2" | screen changed |
+| menuitem "New Request" | screen changed |
 | button "GETQuick check" | calls effective_variables, read_request; field value changed; screen changed |
 | menuitem "Actions for Quick check" | calls grpc_schema; screen changed |
 | button "gRPCUntitled" | calls grpc_schema; screen changed |
 | menuitem "Actions for Untitled" | calls grpc_schema; screen changed |
-| button "History" | calls list_history, grpc_schema; screen changed |
-| treeitem "Demo API" | calls grpc_schema; screen changed |
+| button "History" | calls list_history; screen changed |
+| treeitem "Demo API" | screen changed |
 | menuitem "Actions for Demo API" | calls grpc_schema; screen changed |
-| button "Import Postman collection" | calls grpc_schema; screen changed |
-| separator "Resize sidebar" | calls grpc_schema; screen changed |
+| button "Import Postman collection" | screen changed |
+| separator "Resize sidebar" | screen changed |
 | tab "Welcome" | field value changed; screen changed |
-| button "Close Welcome" | calls grpc_schema; screen changed |
+| button "Close Welcome" | screen changed |
 | tab "Untitled" | calls grpc_schema; screen changed |
 | button "Close Untitled" | field value changed; screen changed |
 | button "New tab" | calls create_scratch, effective_variables, read_request; field value changed; screen changed |
@@ -266,18 +266,18 @@ None.
 | select "Method" | BLOCKED: only one option |
 | button "Start" | disabled |
 | tab "Message" | calls grpc_schema; screen changed |
-| tab "Metadata" | calls grpc_schema; field value changed; screen changed |
-| tab "Protos" | calls grpc_schema; field value changed; screen changed |
-| tab "Auth" | calls grpc_schema; field value changed; screen changed |
-| tab "Settings" | calls grpc_schema; field value changed; screen changed |
+| tab "Metadata" | field value changed; screen changed |
+| tab "Protos" | field value changed; screen changed |
+| tab "Auth" | field value changed; screen changed |
+| tab "Settings" | field value changed; screen changed |
 | button "Reset to template" | disabled |
-| textbox "Message" | calls grpc_schema; screen changed |
-| separator "Resize response" | calls grpc_schema; screen changed |
+| textbox "Message" | screen changed |
+| separator "Resize response" | screen changed |
 | tab "Messages" | calls grpc_schema; screen changed |
-| tab "Headers" | calls grpc_schema; field value changed; screen changed |
-| tab "Trailers" | calls grpc_schema; field value changed; screen changed |
-| select "Direction" | calls grpc_schema; field value changed; screen changed |
-| input "Filter text" | calls grpc_schema; field value changed; screen changed |
+| tab "Headers" | field value changed; screen changed |
+| tab "Trailers" | field value changed; screen changed |
+| select "Direction" | field value changed |
+| input "Filter text" | field value changed; screen changed |
 | button "Clear" | disabled |
 
 ### Dark: journey-edit
@@ -388,7 +388,7 @@ None.
 | button "Webhook, any port, /hooks, 0 captures" | already selected |
 | menuitem "Actions for Webhook" | screen changed |
 | separator "Resize sidebar" | screen changed |
-| switch "All interfaces" | calls save_webhook; screen changed |
+| switch "All interfaces" | screen changed |
 | button "Clear captures" | disabled |
 | button "Settings" | field value changed; screen changed |
 | button "Start listener" | calls start_webhook; screen changed |
@@ -1147,13 +1147,13 @@ None.
 | menuitem "Actions for Webhook" | screen changed |
 | separator "Resize sidebar" | screen changed |
 | button "Copy listener URL" | calls clipboard; screen changed |
-| switch "All interfaces" | calls save_webhook; screen changed |
+| switch "All interfaces" | screen changed |
 | button "Clear captures" | calls clear_captures; screen changed |
 | button "Settings" | field value changed; screen changed |
 | button "Stop listener" | calls stop_webhook; screen changed |
 | button "Filter captures" | field value changed; screen changed |
-| button "DEL/hooks/117:25:18 · 2 B · application/json" | already selected |
-| button "POST/hooksnew17:25:18 · 8 B · application/json" | calls read_capture; screen changed |
+| button "DEL/hooks/106:01:48 · 2 B · application/json" | already selected |
+| button "POST/hooksnew06:01:48 · 8 B · application/json" | calls read_capture; screen changed |
 | button "Copy as cURL" | calls clipboard; screen changed |
 | button "Replay as new request" | calls replay_capture, list_scratch, effective_variables, read_request; field value changed; screen changed |
 | tab "Body" | already selected |
@@ -1183,7 +1183,7 @@ None.
 | button "Clear" | disabled |
 | treeitem "Demo API" | screen changed |
 | menuitem "Actions for Demo API" | screen changed |
-| treeitem "Health" | calls list_environments, effective_variables, read_request, git_status; field value changed; screen changed |
+| treeitem "Health" | calls list_environments, git_status, effective_variables, read_request; field value changed; screen changed |
 | menuitem "Actions for Health" | screen changed |
 | treeitem "Auth" | screen changed |
 | menuitem "Actions for Auth" | screen changed |
@@ -1349,23 +1349,23 @@ None.
 | button "Mocks" | calls list_mocks; field value changed; screen changed |
 | button "Journeys" | calls list_journeys; field value changed; screen changed |
 | button "Webhooks" | field value changed; screen changed |
-| button "Collapse sidebar" | calls grpc_schema; field value changed; screen changed |
-| button "Environments" | calls read_variables, grpc_schema; field value changed; screen changed |
-| menuitem "Add collection" | calls grpc_schema; screen changed |
-| input "Filter collections" | calls grpc_schema; field value changed; screen changed |
-| button "Scratch2" | calls grpc_schema; screen changed |
-| menuitem "New Request" | calls grpc_schema; screen changed |
+| button "Collapse sidebar" | field value changed; screen changed |
+| button "Environments" | calls read_variables; field value changed; screen changed |
+| menuitem "Add collection" | screen changed |
+| input "Filter collections" | field value changed; screen changed |
+| button "Scratch2" | screen changed |
+| menuitem "New Request" | screen changed |
 | button "GETQuick check" | calls effective_variables, read_request; field value changed; screen changed |
 | menuitem "Actions for Quick check" | calls grpc_schema; screen changed |
 | button "gRPCUntitled" | calls grpc_schema; screen changed |
 | menuitem "Actions for Untitled" | calls grpc_schema; screen changed |
-| button "History" | calls list_history, grpc_schema; screen changed |
-| treeitem "Demo API" | calls grpc_schema; screen changed |
+| button "History" | calls list_history; screen changed |
+| treeitem "Demo API" | screen changed |
 | menuitem "Actions for Demo API" | calls grpc_schema; screen changed |
-| button "Import Postman collection" | calls grpc_schema; screen changed |
-| separator "Resize sidebar" | calls grpc_schema; screen changed |
+| button "Import Postman collection" | screen changed |
+| separator "Resize sidebar" | screen changed |
 | tab "Welcome" | field value changed; screen changed |
-| button "Close Welcome" | calls grpc_schema; screen changed |
+| button "Close Welcome" | screen changed |
 | tab "Untitled" | calls grpc_schema; screen changed |
 | button "Close Untitled" | field value changed; screen changed |
 | button "New tab" | calls create_scratch, effective_variables, read_request; field value changed; screen changed |
@@ -1374,18 +1374,18 @@ None.
 | select "Method" | BLOCKED: only one option |
 | button "Start" | disabled |
 | tab "Message" | calls grpc_schema; screen changed |
-| tab "Metadata" | calls grpc_schema; field value changed; screen changed |
-| tab "Protos" | calls grpc_schema; field value changed; screen changed |
-| tab "Auth" | calls grpc_schema; field value changed; screen changed |
-| tab "Settings" | calls grpc_schema; field value changed; screen changed |
+| tab "Metadata" | field value changed; screen changed |
+| tab "Protos" | field value changed; screen changed |
+| tab "Auth" | field value changed; screen changed |
+| tab "Settings" | field value changed; screen changed |
 | button "Reset to template" | disabled |
-| textbox "Message" | calls grpc_schema; screen changed |
-| separator "Resize response" | calls grpc_schema; screen changed |
+| textbox "Message" | screen changed |
+| separator "Resize response" | screen changed |
 | tab "Messages" | calls grpc_schema; screen changed |
-| tab "Headers" | calls grpc_schema; field value changed; screen changed |
-| tab "Trailers" | calls grpc_schema; field value changed; screen changed |
-| select "Direction" | calls grpc_schema; field value changed; screen changed |
-| input "Filter text" | calls grpc_schema; field value changed; screen changed |
+| tab "Headers" | field value changed; screen changed |
+| tab "Trailers" | field value changed; screen changed |
+| select "Direction" | field value changed |
+| input "Filter text" | field value changed; screen changed |
 | button "Clear" | disabled |
 
 ### Light: journey-edit
@@ -1496,7 +1496,7 @@ None.
 | button "Webhook, any port, /hooks, 0 captures" | already selected |
 | menuitem "Actions for Webhook" | screen changed |
 | separator "Resize sidebar" | screen changed |
-| switch "All interfaces" | calls save_webhook; screen changed |
+| switch "All interfaces" | screen changed |
 | button "Clear captures" | disabled |
 | button "Settings" | field value changed; screen changed |
 | button "Start listener" | calls start_webhook; screen changed |

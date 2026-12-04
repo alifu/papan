@@ -194,8 +194,33 @@ describe("WebhookTab", () => {
     vi.mocked(api.saveWebhook).mockImplementation(async (config) => ({ ...listener(), config }));
     render(<WebhookTab webhookId="a" />);
     await userEvent.click(screen.getByRole("switch", { name: "All interfaces" }));
+    const dialog = screen.getByRole("dialog", { name: "Open to your network?" });
+    expect(dialog).toHaveTextContent("anyone on your network");
+    expect(api.saveWebhook).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Open to network" }));
     expect(vi.mocked(api.saveWebhook).mock.calls[0][0].bind).toBe("all_interfaces");
     expect(await screen.findByRole("note")).toHaveTextContent("anyone on your network");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("stays on this computer when the network question is cancelled", async () => {
+    useWebhookStore.setState({ listeners: [listener()] });
+    render(<WebhookTab webhookId="a" />);
+    await userEvent.click(screen.getByRole("switch", { name: "All interfaces" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.saveWebhook).not.toHaveBeenCalled();
+    expect(screen.getByRole("switch", { name: "All interfaces" })).not.toBeChecked();
+  });
+
+  it("goes back to this computer without asking", async () => {
+    const open = listener();
+    useWebhookStore.setState({ listeners: [{ ...open, config: { ...open.config, bind: "all_interfaces" } }] });
+    vi.mocked(api.saveWebhook).mockImplementation(async (config) => ({ ...listener(), config }));
+    render(<WebhookTab webhookId="a" />);
+    await userEvent.click(screen.getByRole("switch", { name: "All interfaces" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(vi.mocked(api.saveWebhook).mock.calls[0][0].bind).toBe("loopback");
   });
 
   it("explains a taken port, with retry and a way to the port field", async () => {

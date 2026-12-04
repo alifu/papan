@@ -8,6 +8,15 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(async () => ({
   plugins: [react()],
 
+  build: {
+    rollupOptions: {
+      output: {
+        // The editor loads with the first screen that needs it; as its own file it stays a readable size.
+        manualChunks: (id: string) => (/node_modules\/(@codemirror|@lezer)\//.test(id) ? "codemirror" : undefined),
+      },
+    },
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent vite from obscuring rust errors

@@ -50,7 +50,7 @@ export async function installJourneyFake(page: Page): Promise<void> {
         for (const node of journey.nodes as Args[]) {
           steps += 1;
           emit({ kind: "node_started", node_id: node.id, steps });
-          if (script?.node === node.id && script.mode === "hold") {
+          if (script && script.node === node.id && script.mode === "hold") {
             return new Promise((resolve) => {
               w.__journeyRelease = () => {
                 // Like the runner, report the stopped step before the run.
