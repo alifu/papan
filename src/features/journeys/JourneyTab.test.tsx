@@ -7,6 +7,7 @@ import { makeTree } from "../../test/fixtures";
 import { useToastStore } from "../../ui/toastStore";
 import { useCollectionsStore } from "../collections/collectionsStore";
 import * as api from "./api";
+import { useJourneyDraftStore } from "./journeyDraftStore";
 import { JourneyTab } from "./JourneyTab";
 import { useJourneyStore } from "./journeyStore";
 import { addNode, connect, newJourney, patchNode } from "./journeyModel";
@@ -42,6 +43,7 @@ describe("JourneyTab", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useToastStore.setState({ toasts: [] });
+    useJourneyDraftStore.setState(useJourneyDraftStore.getInitialState(), true);
     useJourneyStore.setState({ byCollection: {}, runs: {} });
     useCollectionsStore.setState({ trees: [makeTree()] });
     useTabsStore.setState({
@@ -67,9 +69,8 @@ describe("JourneyTab", () => {
     });
     show();
     await screen.findByText("2 nodes");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Add Delay node" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add node" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delay" }));
     expect(screen.getByText("3 nodes")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     const [, file, sent] = vi.mocked(api.saveJourney).mock.calls[0]!;
@@ -111,7 +112,8 @@ describe("JourneyTab", () => {
     });
     show();
     await screen.findByText("2 nodes");
-    await userEvent.click(screen.getByRole("button", { name: "Add End node" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add node" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "End" }));
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(api.saveJourney).toHaveBeenCalledTimes(1);
     expect(api.runJourney).toHaveBeenCalledWith("c1", "signup.journey.yaml");
@@ -180,5 +182,39 @@ describe("JourneyTab", () => {
     await screen.findByText("2 nodes");
     await userEvent.click(screen.getByRole("button", { name: "Tidy up" }));
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("keeps unsaved edits when the tab is shown again", async () => {
+    const first = show();
+    await screen.findByText("2 nodes");
+    await userEvent.click(screen.getByRole("button", { name: "Tidy up" }));
+    first.unmount();
+    show();
+    expect(await screen.findByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("switches to the run log on Run and picks the failed step", async () => {
+    vi.mocked(api.runJourney).mockImplementation(async () => {
+      const base = { status: null, message: "", response: null, vars: [], console: [], run_status: null };
+      const send = (event: object) =>
+        useJourneyStore.getState().handleEvent({ run_id: "r", collection_id: "c1", file: "signup.journey.yaml", event: { ...base, ...event } as never });
+      send({ kind: "node_finished", node_id: "n2", status: "failed", message: "Boom.", steps: 1 });
+      send({ kind: "run_finished", node_id: "", run_status: "failed", steps: 1 });
+      return { run_id: "r", status: "failed", steps: 1, failures: 1, message: "" };
+    });
+    show();
+    await screen.findByText("2 nodes");
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByRole("heading", { name: "Failed at step 1" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Run log" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByText("Boom.").length).toBeGreaterThan(0);
+  });
+
+  it("offers to read an unreadable journey again", async () => {
+    vi.mocked(api.readJourney).mockRejectedValueOnce({ code: "io", message: "Bad file." });
+    show();
+    expect(await screen.findByText("Bad file.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("2 nodes")).toBeVisible();
   });
 });

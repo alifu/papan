@@ -48,7 +48,7 @@ export const useJourneyStore = create<JourneyState>()((set, get) => {
     },
     run: async (collectionId, file) => {
       const key = journeyKey(collectionId, file);
-      setRun(key, { ...EMPTY_RUN, running: true });
+      setRun(key, { ...EMPTY_RUN, running: true, startedAt: Date.now() });
       const summary = await attempt(() => api.runJourney(collectionId, file));
       const now = get().runs[key] ?? EMPTY_RUN;
       // The events normally finish the run; this covers a run that failed to start.
@@ -56,6 +56,7 @@ export const useJourneyStore = create<JourneyState>()((set, get) => {
         setRun(key, {
           ...now,
           running: false,
+          endedAt: Date.now(),
           finished: summary?.status ?? "failed",
           message: summary?.message ?? now.message,
         });

@@ -16,3 +16,10 @@ describe("migrated modules", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("journey styles", () => {
+  it("take every colour from the tokens", () => {
+    const css = readFileSync("src/features/journeys/journeys.css", "utf8");
+    expect(css.match(/#[0-9a-f]{3,8}\b|var\(--(border|surface|text|accent)[,)]/gi) ?? []).toEqual([]);
+  });
+});

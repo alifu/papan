@@ -1,22 +1,13 @@
-import { useEffect, useState } from "react";
 import type { MockLogEntry } from "../../ipc/bindings";
 import { LiveDot } from "../../ui/LiveDot";
 import { MethodBadge } from "../../ui/MethodBadge";
 import { statusTone } from "../../ui/statusTone";
 import { relativeTime } from "../history/relativeTime";
+import { useNow } from "../../ui/useNow";
 
 export const LIVE_ROWS = 3;
 /** How often the "ago" times are worked out again. */
 const CLOCK_MS = 15_000;
-
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), CLOCK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
 
 export interface LiveLogProps {
   /** Newest last. */
@@ -27,7 +18,7 @@ export interface LiveLogProps {
 
 /** The newest hits, under the editor. */
 export function LiveLog({ entries, running, onOpen }: LiveLogProps) {
-  const now = useNow();
+  const now = useNow(CLOCK_MS);
   const newest = entries.slice(-LIVE_ROWS).reverse();
   return (
     <section className="mock-live" aria-label="Live log">

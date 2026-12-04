@@ -1,6 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { JourneyEdge, JourneyNode, TreeNode } from "../../ipc/bindings";
 import type { Journey } from "./journeyModel";
+import { stepLine, stepNodes } from "./journeyView";
 import type { NodeRunStatus, RunState } from "./runState";
 
 /** What the node card needs. */
@@ -8,6 +9,12 @@ export interface StepData extends Record<string, unknown> {
   readonly node: JourneyNode;
   readonly status: NodeRunStatus | null;
   readonly runs: number;
+  /** Position among the steps; the Start node has none. */
+  readonly number: number | null;
+  /** Method of the saved request, for Request nodes. */
+  readonly method: string | null;
+  /** What the node is doing or did in the run. */
+  readonly line: string;
 }
 
 export type StepNode = Node<StepData, "step">;
@@ -64,7 +71,9 @@ export function toFlow(
   run: RunState,
   picked: PickedItem | null = null,
   sizes: NodeSizes = {},
+  requests: readonly TreeNode[] = [],
 ): { nodes: StepNode[]; edges: Edge[] } {
+  const numbered = stepNodes(journey).map((n) => n.id);
   const nodes = (journey.nodes ?? []).map((node, index): StepNode => ({
     id: node.id,
     type: "step",
@@ -76,6 +85,9 @@ export function toFlow(
       node,
       status: run.status[node.id] ?? null,
       runs: run.runs[node.id] ?? 0,
+      number: numbered.includes(node.id) ? numbered.indexOf(node.id) + 1 : null,
+      method: node.type === "request" ? (requests.find((r) => r.path === node.request)?.method ?? null) : null,
+      line: stepLine(node, run),
     },
   }));
   const edges = (journey.edges ?? []).map((e): Edge => ({
@@ -83,6 +95,7 @@ export function toFlow(
     source: e.from,
     target: e.to,
     label: edgeLabel(e),
+    className: run.status[e.to] === "running" ? "journey-edge-active" : undefined,
     selected: picked?.kind === "edge" && picked.id === e.id,
   }));
   return { nodes, edges };

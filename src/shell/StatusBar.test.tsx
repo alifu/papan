@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useJourneyStore } from "../features/journeys/journeyStore";
+import { EMPTY_RUN } from "../features/journeys/runState";
 import { useMockStore } from "../features/mocks/mockStore";
 import { useWebhookStore } from "../features/webhooks/webhookStore";
 import * as git from "../features/git/api";
@@ -35,6 +37,7 @@ describe("StatusBar", () => {
     useMockStore.setState(useMockStore.getInitialState(), true);
     useWebhookStore.setState(useWebhookStore.getInitialState(), true);
     useLayoutStore.setState(useLayoutStore.getInitialState(), true);
+    useJourneyStore.setState(useJourneyStore.getInitialState(), true);
     useTabsStore.setState(useTabsStore.getInitialState(), true);
     useDialogsStore.setState({ open: null });
   });
@@ -75,6 +78,16 @@ describe("StatusBar", () => {
     useWebhookStore.setState({ listeners: [idle], startErrors: { w1: "Port 1 is already in use." } });
     render(<StatusBar />);
     expect(screen.getByRole("button", { name: "hooks failed" })).toBeVisible();
+  });
+
+  it("jumps to a running journey", async () => {
+    useJourneyStore.setState({
+      byCollection: { c1: [{ file: "a.journey.yaml", name: "Checkout", nodes: 3, error: null }] },
+      runs: { "c1/a.journey.yaml": { ...EMPTY_RUN, running: true } },
+    });
+    render(<StatusBar />);
+    await userEvent.click(screen.getByRole("button", { name: "Journey · Checkout running" }));
+    expect(useLayoutStore.getState().activeModule).toBe("journeys");
   });
 
   it("jumps to a running listener", async () => {

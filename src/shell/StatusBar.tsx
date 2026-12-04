@@ -1,3 +1,4 @@
+import { journeyKey, useJourneyStore } from "../features/journeys/journeyStore";
 import { serverState } from "../features/mocks/mockState";
 import { mockKey, useMockStore } from "../features/mocks/mockStore";
 import { listenerState } from "../features/webhooks/listenerState";
@@ -28,7 +29,13 @@ function Services() {
   const listening = listeners.filter((l) => l.running);
   const failed = listeners.filter((l) => listenerState(l, listenerErrors[l.config.id]).kind === "failed");
 
-  if (mocks.length === 0 && listening.length === 0 && failed.length === 0) return <span role="status">Ready</span>;
+  const journeys = useJourneyStore((s) => s.byCollection);
+  const runs = useJourneyStore((s) => s.runs);
+  const running = Object.entries(journeys).flatMap(([collectionId, list]) =>
+    list.filter((j) => runs[journeyKey(collectionId, j.file)]?.running).map((journey) => ({ collectionId, journey })),
+  );
+
+  if (mocks.length === 0 && listening.length === 0 && failed.length === 0 && running.length === 0) return <span role="status">Ready</span>;
   return (
     <>
       {mocks.map(({ collectionId, mock, state }) => (
@@ -40,6 +47,17 @@ function Services() {
         >
           <span className="status-dot" aria-hidden="true" />
           {`Mock · ${mock.name} ${state.kind === "running" ? `:${portOf(mock.url, mock.port)}` : state.kind}`}
+        </button>
+      ))}
+      {running.map(({ collectionId, journey }) => (
+        <button
+          key={journeyKey(collectionId, journey.file)}
+          type="button"
+          className="statusbar-item statusbar-item-starting"
+          onClick={() => useTabsStore.getState().openJourney(collectionId, journey.file, journey.name)}
+        >
+          <span className="status-dot" aria-hidden="true" />
+          {`Journey · ${journey.name} running`}
         </button>
       ))}
       {failed.map(({ config }) => (

@@ -37,6 +37,18 @@ describe("flowMap", () => {
     expect(nodes[2]!.position.x).toBeGreaterThan(0);
   });
 
+  it("numbers steps, shows request methods and marks the edge into the running node", () => {
+    let j = addNode(newJourney("F"), "request", { x: 0, y: 0 }, { request: "a.http.yaml" });
+    j = connect(j, "n1", "n2");
+    const requests = [{ path: "a.http.yaml", name: "a", kind: "request" as const, method: "POST", request_kind: "http" as const, children: [] }];
+    const { nodes, edges } = toFlow(j, { ...EMPTY_RUN, status: { n2: "running" } }, null, {}, requests);
+    expect(nodes.map((n) => [n.data.number, n.data.method, n.data.line])).toEqual([
+      [null, null, ""],
+      [1, "POST", "running"],
+    ]);
+    expect(edges[0]!.className).toBe("journey-edge-active");
+  });
+
   it("summarises a node in one line", () => {
     let j = newJourney("F");
     j = addNode(j, "request", { x: 0, y: 0 });

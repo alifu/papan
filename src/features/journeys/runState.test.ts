@@ -65,3 +65,16 @@ describe("runState", () => {
     expect(s.message).toBe("stopped");
   });
 });
+
+describe("run timing", () => {
+  it("keeps the order steps ran in and how long each took", () => {
+    let s = applyRunEvent(EMPTY_RUN, event({}), 1000);
+    s = applyRunEvent(s, event({ kind: "node_finished", status: "passed" }), 1098);
+    s = applyRunEvent(s, event({ node_id: "n2" }), 1100);
+    s = applyRunEvent(s, event({}), 1200);
+    s = applyRunEvent(s, event({ kind: "run_finished", node_id: "", run_status: "passed" }), 2800);
+    expect(s.order).toEqual(["n1", "n2"]);
+    expect(s.durations.n1).toBe(98);
+    expect([s.startedAt, s.endedAt]).toEqual([1000, 2800]);
+  });
+});
