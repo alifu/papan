@@ -1,7 +1,9 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import type { CollectionTree } from "../../ipc/bindings";
+import { useTabsStore } from "../../shell/tabsStore";
 import { isWithin } from "../locations";
 import { useCollectionsStore } from "./collectionsStore";
+import { allRowKeys, filterRows } from "./filterRows";
 import type { RowActions } from "./rowMenu";
 import { TreeRow } from "./TreeRow";
 import { visibleRows, type TreeRowModel } from "./treeRows";
@@ -9,6 +11,8 @@ import { visibleRows, type TreeRowModel } from "./treeRows";
 export interface TreeViewProps {
   readonly trees: readonly CollectionTree[];
   readonly actions: RowActions;
+  /** Shows only matching rows, opening closed folders to reach them. */
+  readonly query?: string;
   readonly onOpenRequest: (row: TreeRowModel) => void;
   readonly onMove: (row: TreeRowModel, folder: string, index: number) => void;
 }
@@ -20,11 +24,18 @@ function isDropTarget(dragged: TreeRowModel | null, target: TreeRowModel): dragg
   return !(dragged.kind === "folder" && isWithin(dragged.path, target.path));
 }
 
-export function TreeView({ trees, actions, onOpenRequest, onMove }: TreeViewProps) {
+export function TreeView({ trees, actions, query = "", onOpenRequest, onMove }: TreeViewProps) {
   const expanded = useCollectionsStore((s) => s.expanded);
   const toggle = useCollectionsStore((s) => s.toggle);
   const expand = useCollectionsStore((s) => s.expand);
-  const rows = visibleRows(trees, expanded);
+  const filtering = query.trim() !== "";
+  const rows = filtering ? filterRows(visibleRows(trees, allRowKeys(trees)), query) : visibleRows(trees, expanded);
+  const activeLocation = useTabsStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.location ?? null);
+  const isOpenRequest = (row: TreeRowModel) =>
+    row.kind === "request" &&
+    activeLocation?.scope === "collection" &&
+    activeLocation.collection_id === row.collectionId &&
+    activeLocation.path === row.path;
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const dragged = useRef<TreeRowModel | null>(null);
   const activeKey = rows.some((r) => r.key === focusKey) ? focusKey : (rows[0]?.key ?? null);
@@ -101,11 +112,14 @@ export function TreeView({ trees, actions, onOpenRequest, onMove }: TreeViewProp
     onMove(source, target.parentPath, index);
   };
 
+  if (filtering && rows.length === 0) return <p className="empty-text">No matches.</p>;
+
   return (
     <div
       role="tree"
       aria-label="Collections"
       className="tree"
+      data-filtering={filtering || undefined}
       onKeyDown={handleKeyDown}
       onDragEnd={() => {
         dragged.current = null;
@@ -116,6 +130,7 @@ export function TreeView({ trees, actions, onOpenRequest, onMove }: TreeViewProp
           key={row.key}
           row={row}
           focused={row.key === activeKey}
+          selected={isOpenRequest(row)}
           actions={actions}
           onActivate={activate}
           onFocusRow={(r) => setFocusKey(r.key)}

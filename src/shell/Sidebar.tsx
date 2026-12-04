@@ -4,6 +4,7 @@ import { HistoryPanel } from "../features/history/HistoryPanel";
 import { JourneysPanel } from "../features/journeys/JourneysPanel";
 import { MocksPanel } from "../features/mocks/MocksPanel";
 import { ScratchPanel } from "../features/scratch/ScratchPanel";
+import { useScratchStore } from "../features/scratch/scratchStore";
 import { WebhooksPanel } from "../features/webhooks/WebhooksPanel";
 import { Button } from "../ui/Button";
 import { TreeGroup, type TreeGroupProps } from "../ui/TreeGroup";
@@ -19,17 +20,17 @@ function Group({ group, ...props }: Omit<TreeGroupProps, "open" | "onToggle"> & 
 
 function RequestsSidebar() {
   const showDialog = useDialogsStore((s) => s.show);
+  const scratchCount = useScratchStore((s) => s.items.length);
   return (
     <>
-      <div className="sidebar-scroll">
-        <Group group="scratch" label="Scratch" icon="note">
+      <CollectionsPanel>
+        <Group group="scratch" label="Scratch" icon="note" count={scratchCount || undefined}>
           <ScratchPanel />
         </Group>
         <Group group="history" label="History" icon="history">
           <HistoryPanel />
         </Group>
-        <CollectionsPanel />
-      </div>
+      </CollectionsPanel>
       <div className="sidebar-footer">
         <Button icon="download" label="Import Postman collection" onClick={() => showDialog("import-postman")} />
       </div>
@@ -48,7 +49,7 @@ export function Sidebar() {
   const activeModule = useLayoutStore((s) => s.activeModule);
   return (
     <nav aria-label="Navigation" className="sidebar">
-      <h2 className="sidebar-title">{MODULE_META[activeModule].sidebarTitle}</h2>
+      {activeModule === "requests" ? null : <h2 className="sidebar-title">{MODULE_META[activeModule].sidebarTitle}</h2>}
       {SIDEBARS[activeModule]()}
     </nav>
   );

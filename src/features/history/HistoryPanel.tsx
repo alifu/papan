@@ -32,9 +32,9 @@ export function HistoryPanel() {
   const now = Date.now();
   return (
     <div className="history-panel">
-      <Button label="Clear" disabled={entries.length === 0} onClick={() => void clear()} />
+      <Button className="history-clear" label="Clear" disabled={entries.length === 0} onClick={() => void clear()} />
       {entries.length === 0 ? (
-        <p className="response-notice">No requests sent yet.</p>
+        <p className="empty-text">No requests sent yet.</p>
       ) : (
         <ul className="history-list">
           {entries.map((entry) => (

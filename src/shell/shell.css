@@ -182,7 +182,47 @@
 
 .empty-text {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
+}
+
+.sidebar-scroll .empty-text {
+  padding: 4px 8px;
+  font-size: var(--font-size);
+}
+
+/* The request editor lays out its own edges. */
+.tabpanel:has(.request-editor) {
+  padding: 0;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  text-align: center;
+}
+
+.empty-state h1 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.empty-state p {
+  max-width: 360px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .workspace {

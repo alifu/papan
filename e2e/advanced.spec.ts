@@ -74,14 +74,12 @@ test.describe("advanced http", () => {
     await expect(page.getByText("200 OK")).toBeVisible();
 
     await page.getByRole("button", { name: "12 ms" }).click();
-    const timing = page.getByRole("dialog", { name: "Timing" });
+    await expect(page.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
+    const timing = page.getByRole("tabpanel").last();
     for (const label of ["DNS", "Connect + TLS", "Waiting", "Download"]) {
       await expect(timing.getByText(label, { exact: true })).toBeVisible();
     }
     await expect(timing.getByText("7 ms")).toBeVisible();
-
-    await page.keyboard.press("Escape");
-    await expect(timing).toBeHidden();
 
     await page.getByRole("tab", { name: /Cookies/ }).click();
     await page.getByRole("button", { name: "Manage cookies…" }).click();

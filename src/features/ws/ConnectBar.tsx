@@ -10,9 +10,7 @@ export interface ConnectBarProps {
   readonly location: RequestLocation;
   readonly content: RequestContent;
   readonly variables: readonly EffectiveVariable[] | undefined;
-  readonly dirty: boolean;
   readonly onUrl: (url: string) => void;
-  readonly onSave: () => void;
 }
 
 const STATUS_LABEL: Record<WsStatus, string> = {
@@ -24,7 +22,7 @@ const STATUS_LABEL: Record<WsStatus, string> = {
 };
 
 /** The WebSocket URL bar: Connect / Disconnect instead of Send, a status pill and the negotiated subprotocol. */
-export function ConnectBar({ tabId, location, content, variables, dirty, onUrl, onSave }: ConnectBarProps) {
+export function ConnectBar({ tabId, location, content, variables, onUrl }: ConnectBarProps) {
   const tab = useWsStore((s) => s.byTab[tabId]);
   const actions = useWsStore.getState;
   const status = tab?.status ?? "idle";
@@ -59,9 +57,8 @@ export function ConnectBar({ tabId, location, content, variables, dirty, onUrl, 
       ) : busy || status === "closing" ? (
         <Button label="Disconnect" disabled={status === "closing"} onClick={() => void actions().disconnect(tabId)} />
       ) : (
-        <Button label="Connect" onClick={connect} />
+        <Button className="request-send" variant="primary" label="Connect" onClick={connect} />
       )}
-      <Button label="Save" disabled={!dirty} onClick={onSave} />
     </div>
   );
 }

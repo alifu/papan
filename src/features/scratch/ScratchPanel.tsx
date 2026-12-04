@@ -26,6 +26,7 @@ export function ScratchPanel() {
       <div className="panel-actions">
         <Menu
           label="New Request"
+          className="scratch-new"
           items={REQUEST_KIND_OPTIONS.map(({ kind, label }) => ({
             label,
             onSelect: () => void useScratchStore.getState().create(kind),

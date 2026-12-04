@@ -23,7 +23,7 @@
 }
 
 .soap-note {
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
   margin: 0;
 }
 
@@ -39,7 +39,7 @@
 }
 
 .soap-badge {
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
   font-size: 0.85em;
 }
 

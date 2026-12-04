@@ -52,9 +52,9 @@ const tab = (over: Partial<GrpcTab> = {}): GrpcTab => ({
   ...over,
 });
 const fns = { start: vi.fn(), send: vi.fn(), end: vi.fn(), cancel: vi.fn(), loadSchema: vi.fn() };
-const setup = (content: RequestContent, state: Partial<GrpcTab> = {}, onChange = vi.fn(), dirty = false) => {
+const setup = (content: RequestContent, state: Partial<GrpcTab> = {}, onChange = vi.fn()) => {
   useGrpcStore.setState({ byTab: { t: tab(state) } });
-  render(<GrpcBar tabId="t" location={loc} content={content} variables={[]} dirty={dirty} onUrl={vi.fn()} onChange={onChange} onSave={vi.fn()} />);
+  render(<GrpcBar tabId="t" location={loc} content={content} variables={[]} onUrl={vi.fn()} onChange={onChange} />);
   return onChange;
 };
 
@@ -157,10 +157,5 @@ describe("GrpcBar", () => {
     vi.advanceTimersByTime(SCHEMA_DEBOUNCE_MS);
     expect(fns.loadSchema).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
-  });
-
-  it("enables Save only when dirty", () => {
-    setup(contentFor("a.Greeter", "Say"), {}, vi.fn(), true);
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 });

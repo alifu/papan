@@ -9,6 +9,8 @@ import type { TreeRowModel } from "./treeRows";
 export interface TreeRowProps {
   readonly row: TreeRowModel;
   readonly focused: boolean;
+  /** The request open in the active tab. */
+  readonly selected?: boolean;
   readonly actions: RowActions;
   readonly onActivate: (row: TreeRowModel) => void;
   readonly onFocusRow: (row: TreeRowModel) => void;
@@ -17,15 +19,24 @@ export interface TreeRowProps {
   readonly onDrop: (row: TreeRowModel, event: DragEvent) => void;
 }
 
-/** Requests lead with their method, everything else with a folder. */
+/** Requests lead with their method, everything else with a chevron and a folder. */
 function RowLead({ row }: { readonly row: TreeRowModel }) {
-  if (row.kind !== "request") return <Icon name={row.expanded ? "folder-open" : "folder"} />;
+  if (row.kind !== "request")
+    return (
+      <>
+        <span className="tree-chevron">
+          {row.expanded === undefined ? null : <Icon name={row.expanded ? "chevron-down" : "chevron-right"} />}
+        </span>
+        <Icon name={row.expanded ? "folder-open" : "folder"} />
+      </>
+    );
   return <MethodBadge method={kindBadge(row.requestKind, row.method) ?? ""} />;
 }
 
 export function TreeRow({
   row,
   focused,
+  selected,
   actions,
   onActivate,
   onFocusRow,
@@ -43,11 +54,12 @@ export function TreeRow({
       role="treeitem"
       aria-level={row.level}
       aria-expanded={row.expanded}
+      aria-selected={selected || undefined}
       aria-label={label}
       data-row-key={row.key}
       tabIndex={focused ? 0 : -1}
       className={classes}
-      style={{ paddingLeft: 4 + (row.level - 1) * 14 }}
+      style={{ paddingLeft: 6 + (row.level - 1) * 18 }}
       draggable={draggable}
       onClick={() => onActivate(row)}
       onFocus={() => onFocusRow(row)}
@@ -57,6 +69,7 @@ export function TreeRow({
     >
       <RowLead row={row} />
       <span className="tree-label">{label}</span>
+      {row.kind === "collection" || row.kind === "folder" ? <span className="tree-count" aria-hidden="true">{row.childCount}</span> : null}
       {/* The menu must not trigger row activation or tree key handling. */}
       <span
         className="tree-menu-slot"

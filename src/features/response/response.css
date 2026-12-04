@@ -2,12 +2,16 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px;
+}
+
+.search-bar input {
+  flex: 1;
+  min-width: 0;
 }
 
 .search-status {
   min-width: 70px;
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
 }
 
 .search-mark {
@@ -25,7 +29,7 @@
   margin: 0;
   padding-left: 16px;
   list-style: none;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .json-toggle {
@@ -34,15 +38,15 @@
 }
 
 .json-key {
-  color: var(--syntax-key);
+  color: var(--code-key);
 }
 
 .json-summary {
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
 }
 
 .json-error {
-  color: var(--color-error-text);
+  color: var(--status-error);
 }
 
 .html-preview {
@@ -55,8 +59,8 @@
 .timing-track {
   display: flex;
   height: 12px;
-  border: 1px solid var(--color-control-border);
-  background: var(--color-content-bg);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
 }
 
 .timing-segment {
@@ -87,32 +91,6 @@
 .timing-reused,
 .timing-note {
   margin: 4px 0 0;
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
   font-size: var(--font-size-small);
-}
-
-.timing-anchor {
-  position: relative;
-}
-
-.timing-trigger {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  text-decoration: underline dotted;
-  cursor: pointer;
-}
-
-.timing-popover {
-  position: absolute;
-  z-index: 10;
-  top: 100%;
-  left: 0;
-  min-width: 260px;
-  padding: 8px;
-  background: var(--color-surface, Window);
-  color: var(--color-text, WindowText);
-  border: 1px solid var(--color-border, ThreeDShadow);
 }

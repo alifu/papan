@@ -99,26 +99,30 @@ export function BodyView({ response, onInsertScriptLine }: BodyViewProps) {
 
   return (
     <div className="body-view">
-      <div className="body-toolbar" role="toolbar" aria-label="Body actions">
-        {modes.map((m) => (
-          <Button key={m} label={MODE_LABELS[m]} pressed={m === active} onClick={() => setMode(m)} />
-        ))}
-        <Button label="Copy" disabled={text === ""} onClick={copy} />
-        <Button label="Save to file..." onClick={save} />
+      <div className="body-controls">
+        <div className="body-toolbar" role="toolbar" aria-label="Body actions">
+          <div className="segmented">
+            {modes.map((m) => (
+              <Button key={m} label={MODE_LABELS[m]} pressed={m === active} onClick={() => setMode(m)} />
+            ))}
+          </div>
+          <Button icon="copy" aria-label="Copy" title="Copy" disabled={text === ""} onClick={copy} />
+          <Button icon="download" aria-label="Save to file..." title="Save to file" onClick={save} />
+        </div>
+        {searchable ? (
+          <SearchBar
+            query={query}
+            onQueryChange={(q) => {
+              setQuery(q);
+              setCurrent(0);
+            }}
+            matchCount={matches.length}
+            capped={capped}
+            current={current}
+            onCurrentChange={setCurrent}
+          />
+        ) : null}
       </div>
-      {searchable ? (
-        <SearchBar
-          query={query}
-          onQueryChange={(q) => {
-            setQuery(q);
-            setCurrent(0);
-          }}
-          matchCount={matches.length}
-          capped={capped}
-          current={current}
-          onCurrentChange={setCurrent}
-        />
-      ) : null}
       {(response.truncated || body.truncated) && (
         <p className="response-notice" role="status">
           {response.truncated
@@ -141,6 +145,7 @@ export function BodyView({ response, onInsertScriptLine }: BodyViewProps) {
         <div className="body-text">
           <CodeEditor
             readOnly
+            lineNumbers
             language={kind === "json" || kind === "xml" ? kind : "text"}
             ariaLabel="Response body"
             value={shown}

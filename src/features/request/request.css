@@ -1,26 +1,262 @@
 .request-editor {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
   height: 100%;
-  overflow: auto;
+  min-height: 0;
+  padding: 18px 24px 16px;
+  font-size: 13px;
+}
+
+.request-header {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.request-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.request-trail {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size);
+}
+
+.request-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.request-name h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 25px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.request-file {
+  min-width: 0;
+  padding: 1px 9px;
+  overflow: hidden;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .request-line {
   display: flex;
-  gap: 4px;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 10px;
   align-items: center;
+}
+
+.url-box {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 240px;
+  height: 40px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.url-box select.url-method {
+  height: 100%;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--border-subtle);
+  border-radius: 9px 0 0 9px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .url-field {
   flex: 1;
   min-width: 0;
-  border: 1px solid var(--color-control-border);
+  padding: 0 10px;
+}
+
+/* The editor sits inside a box that already has the field's look. */
+.url-field .cm-editor {
+  background: transparent;
+}
+
+.request-line .request-send {
+  height: 40px;
+  min-width: 100px;
+}
+
+.tls-badge,
+.proxy-badge {
+  padding-right: 10px;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
 }
 
 .tls-badge {
-  color: var(--color-danger, #b00020);
-  font-size: 0.85em;
+  color: var(--status-error);
+}
+
+.proxy-badge {
+  color: var(--text-muted);
+}
+
+.request-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.request-split-stacked {
+  flex-direction: column;
+}
+
+.request-split > .splitter {
+  flex: none;
+  width: var(--splitter-size);
+}
+
+.request-split-stacked > .splitter {
+  width: auto;
+}
+
+.request-pane {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: 50%;
+  padding-right: 14px;
+}
+
+.request-split-stacked > .request-pane {
+  width: auto;
+  padding-right: 0;
+}
+
+.response-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding-left: 14px;
+}
+
+.request-split-stacked > .response-pane {
+  padding-left: 0;
+}
+
+.request-pane .tabs-list {
+  padding: 0;
+}
+
+.request-pane .tabs-panel {
+  padding-top: 12px;
+}
+
+.request-subhead {
+  margin: 0 0 6px;
+  color: var(--text-secondary);
+  font-size: var(--font-size);
+  font-weight: 600;
+}
+
+.script-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  background: var(--accent-subtle);
+  color: var(--text-secondary);
+  border: 0;
+  border-radius: 10px;
+  font-size: 12.5px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.script-hint .icon {
+  color: var(--accent-default);
+}
+
+.script-hint:hover {
+  color: var(--text-primary);
+}
+
+/* The WebSocket, gRPC and subscription bars use the URL field without a method box around it. */
+.request-line > .url-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 240px;
+  height: 40px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+/* An empty editor must still look like one. */
+.request-split .cm-editor:has([aria-multiline="false"]) {
+  min-width: 200px;
+  padding: 3px 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.request-pane .cm-editor:has([aria-multiline="true"]),
+.ws-composer-editor .cm-editor {
+  min-height: 160px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+/* Wrap, so no section hides past the edge of a narrow pane. */
+.request-pane .tabs-list,
+.response-pane .tabs-list {
+  flex-wrap: wrap;
+}
+
+.editor-form label > :is(select, input:not([type="checkbox"], [type="radio"]), textarea) {
+  margin-left: 8px;
+}
+
+/* In a short window the response needs the rows the header would take. */
+@media (max-height: 700px) {
+  .request-editor {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .request-trail {
+    display: none;
+  }
+
+  .url-box,
+  .request-line .request-send {
+    height: 34px;
+  }
 }
 
 .editor-form {
@@ -31,7 +267,6 @@
 
 .editor-form .body-text {
   height: 200px;
-  border: 1px solid var(--color-control-border);
   overflow: hidden;
 }
 
@@ -43,25 +278,12 @@
 
 .hint {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
   font-size: 0.85em;
 }
 
 .field-error {
-  color: var(--color-danger, #b00020);
-}
-
-.request-pane {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow: auto;
-  flex: none;
-}
-
-.proxy-badge {
-  color: var(--color-text-muted);
-  font-size: 0.85em;
+  color: var(--status-error);
 }
 
 .oauth-panel { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
@@ -102,12 +324,12 @@
 }
 
 .graphql-schema-status {
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
   margin-right: auto;
 }
 
 .graphql-warning {
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
   margin: 0;
 }
 
@@ -125,7 +347,7 @@
 .schema-explorer {
   width: 280px;
   overflow: auto;
-  border-left: 1px solid var(--color-border, currentColor);
+  border-left: 1px solid var(--border-subtle);
   padding-left: 8px;
 }
 
@@ -139,7 +361,7 @@
   background: none;
   border: 0;
   padding: 0;
-  color: var(--color-accent, inherit);
+  color: var(--accent-default);
   text-decoration: underline;
   cursor: pointer;
   font: inherit;
@@ -152,5 +374,5 @@
 
 .schema-description {
   margin: 2px 0;
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
 }

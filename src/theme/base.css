@@ -53,3 +53,26 @@ input[type="radio"],
 [aria-disabled="true"] {
   cursor: not-allowed;
 }
+
+/* Low specificity, so any component rule wins. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  min-height: 28px;
+  padding: 0 8px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font: inherit;
+}
+
+:where(textarea) {
+  padding: 6px 8px;
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent-default);
+}
+
+::placeholder {
+  color: var(--text-muted);
+}

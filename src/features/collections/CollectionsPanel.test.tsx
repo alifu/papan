@@ -298,9 +298,8 @@ describe("CollectionsPanel", () => {
     await userEvent.type(screen.getByLabelText("Name"), "Docs{Enter}");
     expect(api.createFolder).toHaveBeenCalledWith("c1", "", "Docs");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "New Collection" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add collection" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "New Collection" }));
     await userEvent.type(screen.getByLabelText("Name"), "Second{Enter}");
     expect(api.createCollection).toHaveBeenCalledWith("Second");
     expect(
@@ -311,9 +310,8 @@ describe("CollectionsPanel", () => {
   it("opens a collection from the picker", async () => {
     vi.mocked(api.openCollection).mockResolvedValue(makeTree("c3", "Picked"));
     render(<CollectionsPanel />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Open Collection" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add collection" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Open Collection" }));
     expect(
       await screen.findByRole("treeitem", { name: "Picked" }),
     ).toBeVisible();

@@ -2,7 +2,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { xml } from "@codemirror/lang-xml";
 import { Annotation, Compartment, EditorState, type Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { EditorView, lineNumbers as numberGutter } from "@codemirror/view";
 import { graphql } from "cm6-graphql";
 import { useEffect, useRef } from "react";
 import { marksEffects, searchMarks } from "./searchMarks";
@@ -17,6 +17,8 @@ export interface CodeEditorProps {
   readonly language: EditorLanguage;
   readonly readOnly?: boolean;
   readonly singleLine?: boolean;
+  /** Shows a numbered gutter; fixed for the life of the editor. */
+  readonly lineNumbers?: boolean;
   readonly ariaLabel: string;
   readonly variables?: readonly EditorVariable[];
   readonly marks?: EditorMarks;
@@ -76,7 +78,7 @@ export function CodeEditor(props: CodeEditorProps) {
     extra: new Compartment(),
   });
   // Initial values are read once at mount; later changes flow through the effects below.
-  const initial = useRef({ value, language, readOnly, singleLine, ariaLabel, variables, extensions });
+  const initial = useRef({ value, language, readOnly, singleLine, ariaLabel, variables, extensions, lineNumbers: props.lineNumbers });
 
   useEffect(() => {
     const c = compartments.current;
@@ -87,6 +89,7 @@ export function CodeEditor(props: CodeEditorProps) {
         doc: i.value,
         extensions: [
           baseExtensions(),
+          i.lineNumbers ? numberGutter() : [],
           editorThemeExtensions,
           varHighlight,
           searchMarks,

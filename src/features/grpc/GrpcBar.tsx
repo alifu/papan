@@ -21,18 +21,16 @@ export interface GrpcBarProps {
   readonly location: RequestLocation;
   readonly content: RequestContent;
   readonly variables: readonly EffectiveVariable[] | undefined;
-  readonly dirty: boolean;
   readonly onUrl: (url: string) => void;
   /** Receives a pure update; the owner applies it to its current content. */
   readonly onChange: (update: (content: RequestContent) => RequestContent) => void;
-  readonly onSave: () => void;
 }
 
 const TRANSPORT_BADGE = { tls: "TLS", plaintext: "Plaintext", unknown: "" } as const;
 const pickValue = (service: string, method: string): string => `${service}/${method}`;
 
 /** The gRPC bar: URL, service/method picker, Start/Cancel, Send/End for client streams and the call status. */
-export function GrpcBar({ tabId, location, content, variables, dirty, onUrl, onChange, onSave }: GrpcBarProps) {
+export function GrpcBar({ tabId, location, content, variables, onUrl, onChange }: GrpcBarProps) {
   useGrpcSchema(tabId, location, content);
   const tab = useGrpcStore((s) => s.byTab[tabId]);
   const grpc = grpcSettingsOf(content);
@@ -90,7 +88,7 @@ export function GrpcBar({ tabId, location, content, variables, dirty, onUrl, onC
       {actions.cancel ? (
         <Button label="Cancel" onClick={() => void store().cancel(tabId)} />
       ) : (
-        <Button label="Start" disabled={!canStart} onClick={start} title={canStart ? undefined : "Pick a method first"} />
+        <Button variant="primary" label="Start" disabled={!canStart} onClick={start} title={canStart ? undefined : "Pick a method first"} />
       )}
       {selected?.kind === "client_streaming" || selected?.kind === "bidi" ? (
         <>
@@ -98,7 +96,6 @@ export function GrpcBar({ tabId, location, content, variables, dirty, onUrl, onC
           <Button label="End" disabled={!actions.end} onClick={() => void store().end(tabId)} />
         </>
       ) : null}
-      <Button label="Save" disabled={!dirty} onClick={onSave} />
     </div>
   );
 }

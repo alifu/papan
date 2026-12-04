@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { useCollectionsStore } from "../features/collections/collectionsStore";
+import { NameDialog } from "../features/collections/NameDialog";
 import { JourneyTab } from "../features/journeys/JourneyTab";
 import { MockTab } from "../features/mocks/MockTab";
 import { RequestEditor } from "../features/request/RequestEditor";
@@ -23,6 +26,30 @@ function Welcome() {
         <li>{shortcutLabel("S")} Save request</li>
         <li>{shortcutLabel("Enter")} Send request</li>
       </ul>
+    </div>
+  );
+}
+
+function NoRequest() {
+  const newTab = useTabsStore((s) => s.newTab);
+  const [naming, setNaming] = useState(false);
+  return (
+    <div className="empty-state">
+      <h1>{MODULE_META.requests.emptyText}</h1>
+      <p>Create a request, or import a Postman collection from the sidebar to start from existing ones.</p>
+      <div className="empty-actions">
+        <Button variant="primary" label="New request" onClick={() => void newTab()} />
+        <Button label="New collection" onClick={() => setNaming(true)} />
+      </div>
+      {naming ? (
+        <NameDialog
+          title="New Collection"
+          initialName=""
+          submitLabel="Create"
+          onSubmit={async (name) => (await useCollectionsStore.getState().create(name)) !== null}
+          onClose={() => setNaming(false)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -57,7 +84,6 @@ function renderTab(tab: Tab) {
 export function TabPanel() {
   const tabs = useTabsStore((s) => s.tabs);
   const activeTabId = useTabsStore((s) => s.activeTabId);
-  const newTab = useTabsStore((s) => s.newTab);
   const module = useLayoutStore((s) => s.activeModule);
   const active = tabs.find((t) => t.id === activeTabId);
 
@@ -65,10 +91,7 @@ export function TabPanel() {
     const { emptyText } = MODULE_META[module];
     return (
       <div role="tabpanel" id={TAB_PANEL_ID} aria-label={emptyText} className="tabpanel">
-        <p className="empty-text">{emptyText}</p>
-        {module === "requests" ? (
-          <Button icon="plus" label="New Tab" onClick={() => void newTab()} />
-        ) : null}
+        {module === "requests" ? <NoRequest /> : <p className="empty-text">{emptyText}</p>}
       </div>
     );
   }

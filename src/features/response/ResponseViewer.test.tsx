@@ -115,12 +115,11 @@ describe("ResponseViewer", () => {
     expect(await screen.findByText(/no longer available/i)).toBeInTheDocument();
   });
 
-  it("opens the timing popover from the time", async () => {
+  it("opens the timeline from the time", async () => {
     render(<ResponseViewer response={{ ...meta, timing: { dns_ms: 1, connect_ms: 2, wait_ms: 3, download_ms: 4, reused: true } }} error={null} sending={false} />);
     await userEvent.click(screen.getByRole("button", { name: "12 ms" }));
-    expect(screen.getByRole("dialog", { name: "Timing" })).toHaveTextContent("Connection reused");
-    await userEvent.click(screen.getByRole("button", { name: "12 ms" }));
-    expect(screen.queryByRole("dialog", { name: "Timing" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Connection reused");
   });
 
   it("opens the cookie manager from the Cookies tab", async () => {

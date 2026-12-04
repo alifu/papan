@@ -78,19 +78,13 @@ const TOGGLE_PAIRS = [
   ["--toggle-knob-off", "--toggle-off"],
 ] as const;
 
-const SYNTAX = ["key", "string", "number", "keyword", "tag", "comment", "var-ok", "var-secret", "var-dynamic"];
-const TIMING = ["dns", "connect", "wait", "download"];
-
 /** Names the not-yet-migrated modules still use; removed together with legacy.css. */
 const LEGACY_PAIRS: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ["--color-text", ["--color-panel-bg", "--color-content-bg", "--color-status-bg", "--toolbar-bg", "--button-bg", "--button-hover-bg", "--button-active-bg"]],
-  ["--color-text-muted", ["--color-panel-bg", "--color-content-bg", "--button-hover-bg", "--color-selected-bg"]],
-  ["--color-header-text", ["--header-bg", "--color-tab-active-bg"]],
-  ["--color-header-strong-text", ["--header-strong-bg"]],
+  ["--color-text", ["--color-content-bg", "--button-hover-bg"]],
+  ["--color-text-muted", ["--color-content-bg", "--button-hover-bg", "--color-selected-bg"]],
   ["--color-selected-text", ["--color-selected-bg"]],
-  ["--color-error-text", ["--color-status-bg", "--color-content-bg"]],
-  ...SYNTAX.map((n) => [`--syntax-${n}`, ["--color-content-bg"]] as const),
-  ...TIMING.map((n) => [`--timing-${n}`, ["--color-content-bg", "--color-panel-bg"]] as const),
+  ["--color-error-text", ["--color-content-bg"]],
+  ["--syntax-string", ["--color-content-bg"]],
 ];
 
 const cross = (pairs: ReadonlyArray<readonly [string, readonly string[]]>) =>
