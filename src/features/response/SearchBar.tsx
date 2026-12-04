@@ -45,8 +45,8 @@ export function SearchBar({
       <span className="search-status" aria-live="polite">
         {status}
       </span>
-      <Button label="Previous" disabled={matchCount === 0} onClick={() => step(-1)} />
-      <Button label="Next" disabled={matchCount === 0} onClick={() => step(1)} />
+      <Button icon="chevron-left" aria-label="Previous" title="Previous match" disabled={matchCount === 0} onClick={() => step(-1)} />
+      <Button icon="chevron-right" aria-label="Next" title="Next match" disabled={matchCount === 0} onClick={() => step(1)} />
     </div>
   );
 }

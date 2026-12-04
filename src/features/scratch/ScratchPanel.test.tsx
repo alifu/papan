@@ -21,10 +21,18 @@ async function pick(name: string, entry: string) {
 describe("ScratchPanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useScratchStore.setState({ items: [] });
+    useScratchStore.setState({ items: [], loadState: "ready" });
     useTabsStore.setState(useTabsStore.getInitialState(), true);
     useCollectionsStore.setState(useCollectionsStore.getInitialState(), true);
     useToastStore.setState({ toasts: [] });
+  });
+
+  it("marks the request open in the active tab", () => {
+    useScratchStore.setState({ items: [item("a", "One"), item("b", "Two")] });
+    useTabsStore.getState().openRequest({ scope: "scratch", id: "b" }, "Two");
+    render(<ScratchPanel />);
+    expect(screen.getByRole("button", { name: /Two$/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: /One$/ })).not.toHaveAttribute("aria-current", "true");
   });
 
   it("shows the empty text and creates a request that opens a tab", async () => {

@@ -1,72 +1,56 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useCollectionsStore } from "../features/collections/collectionsStore";
 import { installMemoryStorage } from "../ui/memoryStorage";
+import { useDialogsStore } from "./dialogsStore";
 import { useLayoutStore } from "./layoutStore";
 import { Sidebar } from "./Sidebar";
+
+vi.mock("../features/history/HistoryPanel", () => ({ HistoryPanel: () => <p>history list</p> }));
 
 describe("Sidebar", () => {
   beforeEach(() => {
     installMemoryStorage();
     useLayoutStore.setState(useLayoutStore.getInitialState(), true);
+    useDialogsStore.setState({ open: null });
+    useCollectionsStore.setState({ status: "ready" });
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("renders four sections with only the active one expanded", () => {
+  it("shows collections with closed Scratch and History groups in the requests module", () => {
     render(<Sidebar />);
-
-    const headers = screen.getAllByRole("button", { expanded: true });
-    expect(screen.getByRole("button", { name: "Collections" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    expect(headers).toHaveLength(1);
-    for (const name of ["Scratch", "Mocks", "Journeys"]) {
-      expect(screen.getByRole("button", { name })).toHaveAttribute(
-        "aria-expanded",
-        "false",
-      );
+    expect(screen.getByRole("heading", { name: "Collections" })).toBeVisible();
+    for (const name of ["Scratch", "History"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
     }
-    expect(
-      screen.getByRole("region", { name: "Collections" }),
-    ).toHaveTextContent("No collections yet.");
-    expect(screen.getAllByRole("region")).toHaveLength(1);
+    expect(screen.getByText("No collections yet.")).toBeVisible();
   });
 
-  it("switches section when a header is clicked", async () => {
+  it("opens a group and keeps collections visible", async () => {
     render(<Sidebar />);
-    await userEvent.click(screen.getByRole("button", { name: "Mocks" }));
-
-    expect(screen.getByRole("region", { name: "Mocks" })).toHaveTextContent(
-      "No mock servers yet.",
-    );
-    expect(screen.queryByText("No collections yet.")).toBeNull();
-    expect(useLayoutStore.getState().activeSection).toBe("mocks");
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(screen.getByRole("region", { name: "History" })).toHaveTextContent("history list");
+    expect(screen.getByText("No collections yet.")).toBeVisible();
   });
 
-  it("collapses to a rail and expands again", async () => {
+  it("offers a Postman import in the requests module", async () => {
     render(<Sidebar />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Collapse sidebar" }),
-    );
-
-    expect(screen.queryByRole("button", { name: "Collections" })).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Expand sidebar" }),
-    );
-    expect(screen.getByRole("button", { name: "Collections" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Import Postman collection" }));
+    expect(useDialogsStore.getState().open).toBe("import-postman");
   });
 
-  it("shows the webhooks section with its empty text", async () => {
+  it.each([
+    ["mocks", "Mock servers"],
+    ["journeys", "Journeys"],
+    ["webhooks", "Listeners"],
+  ] as const)("shows the %s sidebar", (module, heading) => {
+    useLayoutStore.setState({ activeModule: module });
     render(<Sidebar />);
-    await userEvent.click(screen.getByRole("button", { name: "Webhooks" }));
-
-    expect(screen.getByRole("region", { name: "Webhooks" })).toHaveTextContent(
-      "No webhook listeners yet.",
-    );
-    expect(useLayoutStore.getState().activeSection).toBe("webhooks");
+    expect(screen.getByRole("heading", { name: heading })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Scratch" })).toBeNull();
   });
 });

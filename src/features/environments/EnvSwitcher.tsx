@@ -1,20 +1,18 @@
-import { useEffect, useState } from "react";
-import { Button } from "../../ui/Button";
+import { useEffect } from "react";
+import { Icon } from "../../ui/icons";
 import { useActiveLocation } from "./useActiveLocation";
-import { EnvManager } from "./EnvManager";
 import { useEnvStore } from "./envStore";
 import "./environments.css";
 
 const SCRATCH_TITLE = "Scratch requests use global variables only";
 const NO_ENV = "";
 
-/** Toolbar control: pick the environment of the active tab's collection and open the manager. */
+/** Title bar control: pick the environment of the active tab's collection. */
 export function EnvSwitcher() {
   const location = useActiveLocation();
   const collectionId = location?.scope === "collection" ? location.collection_id : null;
   const list = useEnvStore((s) => (collectionId ? s.byCollection[collectionId] : undefined));
   const storage = useEnvStore((s) => s.storage);
-  const [managing, setManaging] = useState(false);
 
   useEffect(() => {
     void useEnvStore.getState().loadStorage();
@@ -26,6 +24,7 @@ export function EnvSwitcher() {
   const valid = (list?.environments ?? []).filter((e) => !e.invalid);
   return (
     <div className="env-switcher">
+      <Icon name="environment" />
       <select
         aria-label="Environment"
         value={list?.selected ?? NO_ENV}
@@ -42,13 +41,11 @@ export function EnvSwitcher() {
           </option>
         ))}
       </select>
-      <Button label="Variables…" onClick={() => setManaging(true)} />
       {storage && storage.mode !== "keychain" ? (
         <span className="env-badge" role="status" title={storage.message ?? undefined}>
           {storage.mode === "damaged" ? "Secrets unavailable" : "Secrets: session only"}
         </span>
       ) : null}
-      {managing ? <EnvManager collectionId={collectionId} onClose={() => setManaging(false)} /> : null}
     </div>
   );
 }

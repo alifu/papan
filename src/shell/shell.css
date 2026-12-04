@@ -1,34 +1,90 @@
 .shell {
   display: grid;
-  grid-template-rows: var(--menubar-height) var(--toolbar-height) 1fr var(
-      --statusbar-height
-    );
+  grid-template-rows: var(--titlebar-height) 1fr var(--statusbar-height);
   height: 100vh;
   overflow: hidden;
 }
 
-.menubar {
-  display: flex;
-  background: var(--header-strong-bg);
-  color: var(--color-header-strong-text);
-}
-
-.toolbar {
+.titlebar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 4px;
-  background: var(--toolbar-bg);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0 10px 0 16px;
+  background: var(--bg-sidebar);
+  user-select: none;
 }
 
-.toolbar-spacer {
-  flex: 1;
+/* Room for the traffic lights macOS draws over the window. */
+.titlebar-mac {
+  padding-left: 84px;
 }
 
-.theme-switcher {
+/* Clicks pass through to the title bar, so the brand drags the window too. */
+.brand {
   display: flex;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.titlebar-spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+.titlebar-actions,
+.titlebar-menus,
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.env-switcher {
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.env-switcher select {
+  height: 28px;
+  max-width: 180px;
+  background: var(--bg-sidebar);
+  color: var(--text-primary);
+  border: 0;
+  border-radius: 6px;
+}
+
+.titlebar .menu-trigger,
+.window-controls .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  border-radius: 8px;
+}
+
+.titlebar .menu-trigger:hover,
+.titlebar .menu-trigger[aria-expanded="true"],
+.window-controls .btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.window-controls {
+  margin-left: 8px;
+}
+
+.window-controls .window-close:hover {
+  background: var(--status-error);
+  color: var(--bg-app);
 }
 
 .shell-body {
@@ -36,70 +92,151 @@
   min-height: 0;
 }
 
+.rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 12px 0;
+  background: var(--bg-sidebar);
+}
+
+/* Sits behind the module buttons: 12px of rail padding, then 40px buttons 6px apart. */
+.rail-indicator {
+  position: absolute;
+  top: 12px;
+  left: calc(50% - 20px);
+  width: 40px;
+  height: 40px;
+  background: var(--accent-subtle);
+  border-radius: 10px;
+  transform: translateY(calc(var(--rail-index) * 46px));
+}
+
+.rail-button {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  border-radius: 10px;
+}
+
+.rail-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.rail-button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.rail-button[aria-current="page"] {
+  background: transparent;
+  color: var(--accent-default);
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  background: var(--color-panel-bg);
-  border-right: 1px solid var(--color-border);
+  background: var(--bg-sidebar);
 }
 
-.sidebar-rail {
-  align-items: center;
-  padding-top: 2px;
-}
-
-.accordion {
-  display: flex;
-  flex-direction: column;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.accordion-open {
-  flex: 1;
-  min-height: 0;
-}
-
-.accordion-header {
-  display: flex;
-  align-items: center;
-  height: var(--accordion-header-height);
-  padding-right: 2px;
-  background: var(--header-bg);
-  color: var(--color-header-text);
-  font-weight: bold;
-}
-
-.accordion-header h2 {
-  flex: 1;
+.sidebar-title {
   margin: 0;
-  font-size: inherit;
+  padding: 18px 16px 10px;
+  font-size: 13px;
 }
 
-.accordion-header h2 button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  height: var(--accordion-header-height);
-  padding: 0 6px;
-  background: transparent;
-  border: 0;
-  font-weight: bold;
-  text-align: left;
-  cursor: default;
-}
-
-.accordion-panel {
+.sidebar-scroll {
   flex: 1;
   min-height: 0;
-  padding: 8px;
+  padding: 0 10px 8px;
   overflow: auto;
+}
+
+.tree-group:last-of-type {
+  margin-bottom: 10px;
+}
+
+.sidebar-footer {
+  padding: 10px;
+}
+
+.sidebar-footer .btn {
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+  border-radius: 8px;
+}
+
+.sidebar-footer .btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .empty-text {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
+}
+
+.sidebar-scroll .empty-text {
+  padding: 4px 8px;
+  font-size: var(--font-size);
+}
+
+/* The request editor lays out its own edges. */
+.tabpanel:has(.request-editor) {
+  padding: 0;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  text-align: center;
+}
+
+.empty-state h1 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.empty-state p {
+  max-width: 360px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .workspace {
@@ -107,53 +244,96 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: var(--bg-panel);
 }
 
 .tabstrip {
+  position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 4px;
-  padding: 2px 4px 0;
-  background: var(--toolbar-bg);
-  border-bottom: 1px solid var(--color-border);
+  height: 40px;
+  flex: none;
+  padding: 0 8px;
+  background: var(--bg-sidebar);
+}
+
+.request-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.request-progress-on {
+  opacity: 1;
+}
+
+.request-progress-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent-default);
 }
 
 .tablist {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  overflow: hidden;
+  padding: 2px 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
 }
 
 .tab {
   display: flex;
+  flex: none;
   align-items: center;
-  height: var(--tab-height);
-  background: var(--header-bg);
-  color: var(--color-header-text);
-  border: 1px solid var(--color-border);
-  border-bottom: 0;
-  border-radius: 3px 3px 0 0;
-  font-weight: bold;
+  height: 30px;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  border-radius: 8px;
 }
 
 .tab-selected {
-  background: var(--color-tab-active-bg);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
 }
 
 .tab [role="tab"] {
   height: 100%;
-  padding: 0 8px;
+  max-width: 220px;
+  padding: 0 4px 0 10px;
+  overflow: hidden;
   background: transparent;
+  color: inherit;
   border: 0;
-  font-weight: bold;
-  cursor: default;
+  border-radius: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tab-close {
-  height: 16px;
-  padding: 0 2px;
+.tabstrip .btn {
+  flex: none;
+  justify-content: center;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
   margin-right: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  border-radius: 6px;
+}
+
+.tabstrip .btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .tabpanel {
@@ -161,7 +341,6 @@
   min-height: 0;
   padding: 16px;
   overflow: auto;
-  background: var(--color-content-bg);
 }
 
 .welcome h1 {
@@ -171,16 +350,78 @@
 
 .statusbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 0 8px;
-  background: var(--color-status-bg);
-  border-top: 1px solid var(--color-border);
+  gap: 16px;
+  min-width: 0;
+  padding: 0 10px;
+  background: var(--bg-sidebar);
+  color: var(--text-secondary);
   font-size: var(--font-size-small);
 }
 
+.statusbar-services {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.statusbar-services > [role="status"] {
+  padding: 0 4px;
+}
+
+.statusbar-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 6px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.statusbar-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-success);
+}
+
+.statusbar-item-failed,
+.statusbar-item-failed:hover {
+  color: var(--status-error);
+}
+
+.statusbar-item-starting .status-dot {
+  background: var(--accent-default);
+}
+
+.statusbar-item-failed .status-dot {
+  background: var(--status-error);
+}
+
+.statusbar-info {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
 .statusbar-error {
-  color: var(--color-error-text);
+  padding: 0 4px;
+  color: var(--status-error);
 }
 
 .scratch-open {
@@ -194,7 +435,6 @@
   background: transparent;
   border: 0;
   text-align: left;
-  cursor: default;
 }
 
 .scratch-list .tree-row {

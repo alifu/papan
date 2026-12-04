@@ -5,6 +5,10 @@ import type { MockEnvironment, MockSummary } from "../../ipc/bindings";
 import { useTabsStore } from "../../shell/tabsStore";
 import { useToastStore } from "../../ui/toastStore";
 import * as api from "./api";
+import { makeTree } from "../../test/fixtures";
+import { useCollectionsStore } from "../collections/collectionsStore";
+import { useMockDraftStore } from "./mockDraftStore";
+import { MocksPanel } from "./MocksPanel";
 import { MockTab } from "./MockTab";
 import { newRoute } from "./mockModel";
 import { useMockStore } from "./mockStore";
@@ -33,14 +37,31 @@ const summary = (over: Partial<MockSummary> = {}): MockSummary => ({
   ...over,
 });
 
-const show = () =>
-  render(<MockTab collectionId="c1" file="users.mock.yaml" tabId="t1" />);
+/** The sidebar and the tab together: the routes live in the former. */
+const show = () => {
+  useCollectionsStore.setState({ trees: [makeTree()] });
+  useMockDraftStore.setState({ entries: {}, failures: {} });
+  useTabsStore.setState({ activeTabId: "t1" });
+  return render(
+    <>
+      <MocksPanel />
+      <MockTab collectionId="c1" file="users.mock.yaml" tabId="t1" />
+    </>,
+  );
+};
+
+const addRoute = async (kind: string) => {
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Add route" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: kind }));
+};
+const open = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+const section = async (name: RegExp) => userEvent.click(await screen.findByRole("tab", { name }));
 
 describe("MockTab", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useToastStore.setState({ toasts: [] });
-    useMockStore.setState({ byCollection: { c1: [summary()] }, logs: {} });
+    useMockStore.setState({ byCollection: { c1: [summary()] }, logs: {}, starting: {}, startErrors: {} });
     useTabsStore.setState({
       tabs: [
         {
@@ -62,9 +83,9 @@ describe("MockTab", () => {
     show();
     expect(await screen.findByRole("heading", { name: "Users" })).toBeVisible();
     expect(
-      within(screen.getByRole("list", { name: "Routes" })).getByText(
-        "GET /users/:id",
-      ),
+      within(screen.getByRole("list", { name: "Routes" })).getByRole("button", {
+        name: "GET /users/:id",
+      }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
@@ -94,11 +115,10 @@ describe("MockTab", () => {
 
   it("adds a rule to a response and a route to the mock", async () => {
     show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Add rule" }),
-    );
+    await section(/^Rules/);
+    await open("Add rule");
     expect(screen.getByLabelText("Rule 1 target")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Add route" }));
+    await addRoute("HTTP route");
     expect(screen.getAllByRole("button", { name: /^GET \// })).toHaveLength(2);
   });
 
@@ -113,12 +133,13 @@ describe("MockTab", () => {
       return "http://127.0.0.1:4000";
     });
     show();
-    await userEvent.type(await screen.findByLabelText("Prefix"), "api");
-    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+    await open("Settings");
+    await userEvent.type(screen.getByLabelText("Prefix"), "api");
+    await open("Start server");
     expect(api.saveMock).toHaveBeenCalled();
     expect(api.startMock).toHaveBeenCalledWith("c1", "users.mock.yaml");
     expect(await screen.findByText("http://127.0.0.1:4000/api")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Stop" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Stop server" })).toBeVisible();
   });
 
   it("shows the request log and clears it", async () => {
@@ -149,7 +170,7 @@ describe("MockTab", () => {
     vi.mocked(api.clearMockLog).mockResolvedValue(null);
     show();
     await screen.findByRole("heading", { name: "Users" });
-    await userEvent.click(screen.getByRole("tab", { name: /Log/ }));
+    await open("Logs");
     await userEvent.click(
       screen.getByRole("button", { name: /GET \/users\/1/ }),
     );
@@ -165,7 +186,7 @@ describe("MockTab 11c", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useToastStore.setState({ toasts: [] });
-    useMockStore.setState({ byCollection: { c1: [summary()] }, logs: {} });
+    useMockStore.setState({ byCollection: { c1: [summary()] }, logs: {}, starting: {}, startErrors: {} });
     useTabsStore.setState({
       tabs: [
         {
@@ -177,17 +198,21 @@ describe("MockTab 11c", () => {
       ],
     });
     vi.mocked(api.readMock).mockResolvedValue(stored());
+    vi.mocked(api.listMocks).mockResolvedValue([summary()]);
     vi.mocked(api.mockLog).mockResolvedValue([]);
   });
 
   it("saves the HTTPS, proxy and file settings", async () => {
     vi.mocked(api.saveMock).mockResolvedValue(summary());
     show();
-    await userEvent.click(await screen.findByLabelText("HTTPS"));
+    await open("Settings");
+    await userEvent.click(screen.getByLabelText("HTTPS"));
     await userEvent.type(
       screen.getByLabelText("Proxy target"),
       "https://api.example.com",
     );
+    await open("Logs");
+    await userEvent.click(screen.getByRole("button", { name: "GET /users/:id" }));
     await userEvent.type(
       screen.getByLabelText("Response 1 file"),
       "files/a.json",
@@ -218,7 +243,7 @@ describe("MockTab 11c", () => {
     vi.mocked(api.mockLog).mockResolvedValue([entry]);
     show();
     await screen.findByRole("heading", { name: "Users" });
-    await userEvent.click(screen.getByRole("tab", { name: /Log/ }));
+    await open("Logs");
     await userEvent.click(
       await screen.findByRole("button", { name: /DELETE \/things\/9/ }),
     );
@@ -235,7 +260,7 @@ describe("MockTab data, fallback and callbacks", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useToastStore.setState({ toasts: [] });
-    useMockStore.setState({ byCollection: { c1: [summary()] }, logs: {} });
+    useMockStore.setState({ byCollection: { c1: [summary()] }, logs: {}, starting: {}, startErrors: {} });
     useTabsStore.setState({
       tabs: [
         {
@@ -249,13 +274,12 @@ describe("MockTab data, fallback and callbacks", () => {
     vi.mocked(api.readMock).mockResolvedValue(stored());
     vi.mocked(api.mockLog).mockResolvedValue([]);
     vi.mocked(api.saveMock).mockResolvedValue(summary());
+    vi.mocked(api.listMocks).mockResolvedValue([summary()]);
   });
 
   it("adds a data route with its bucket and saves both", async () => {
     show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Add data route" }),
-    );
+    await addRoute("Data route");
     expect(screen.getByLabelText("Data bucket")).toHaveDisplayValue("users");
     await userEvent.type(screen.getByLabelText("Endpoint"), "people");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -271,10 +295,8 @@ describe("MockTab data, fallback and callbacks", () => {
 
   it("edits bucket JSON, flags invalid JSON and keeps used buckets", async () => {
     show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Add data route" }),
-    );
-    await userEvent.click(screen.getByRole("tab", { name: /Data/ }));
+    await addRoute("Data route");
+    await open("users, 0 items");
     expect(
       screen.getByRole("button", { name: "Remove bucket 1" }),
     ).toBeDisabled();
@@ -291,8 +313,9 @@ describe("MockTab data, fallback and callbacks", () => {
 
   it("adds a fallback response and saves it", async () => {
     show();
+    await open("Settings");
     await userEvent.click(
-      await screen.findByRole("button", { name: "Add fallback response" }),
+      screen.getByRole("button", { name: "Add fallback response" }),
     );
     const status = screen.getByLabelText("Fallback status");
     await userEvent.clear(status);
@@ -311,8 +334,9 @@ describe("MockTab data, fallback and callbacks", () => {
 
   it("adds a callback to a response and refuses a bad URL", async () => {
     show();
+    await section(/^Callbacks/);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Add Response 1 callback" }),
+      screen.getByRole("button", { name: "Add Response 1 callback" }),
     );
     await userEvent.type(
       screen.getByLabelText("Response 1 callback 1 URL"),
@@ -345,9 +369,7 @@ describe("MockTab data, fallback and callbacks", () => {
 
   it("adds a WebSocket route with a greeting and replies and saves them", async () => {
     show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Add WebSocket route" }),
-    );
+    await addRoute("WebSocket route");
     expect(screen.getByRole("button", { name: /^WS \// })).toBeVisible();
     await userEvent.type(screen.getByLabelText("Endpoint"), "chat/:room");
     await userEvent.type(screen.getByLabelText("Greeting"), "hello");
@@ -369,5 +391,73 @@ describe("MockTab data, fallback and callbacks", () => {
       screen.getByRole("button", { name: "Remove reply 1" }),
     );
     expect(screen.queryByLabelText("Reply 1 message")).toBeNull();
+  });
+});
+
+describe("MockTab states", () => {
+  const IN_USE = "Port 3000 is already in use. Choose another port, or 0 for any free port.";
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useToastStore.setState({ toasts: [] });
+    useMockStore.setState({ byCollection: { c1: [summary({ port: 3000 })] }, logs: {}, starting: {}, startErrors: {} });
+    useTabsStore.setState({ tabs: [{ id: "t1", kind: "mock", title: "Users", mock: { collectionId: "c1", file: "users.mock.yaml" } }] });
+    vi.mocked(api.readMock).mockResolvedValue(stored());
+    vi.mocked(api.listMocks).mockResolvedValue([summary({ port: 3000 })]);
+    vi.mocked(api.mockLog).mockResolvedValue([]);
+  });
+
+  it("says it is starting and cannot be started twice", async () => {
+    vi.mocked(api.startMock).mockReturnValue(new Promise(() => {}));
+    show();
+    await open("Start server");
+    expect(screen.getByRole("button", { name: "Starting" })).toBeDisabled();
+    expect(screen.getByText("localhost:3000 · starting")).toBeVisible();
+  });
+
+  it("explains a taken port and leads to the port field", async () => {
+    vi.mocked(api.startMock).mockRejectedValue({ code: "invalid_input", message: IN_USE });
+    show();
+    await open("Start server");
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent("Port 3000 is already in use");
+    expect(screen.getByText("localhost:3000 · port in use")).toBeVisible();
+    await userEvent.click(within(banner).getByRole("button", { name: "Change port" }));
+    expect(screen.getByLabelText("Port")).toHaveFocus();
+  });
+
+  it("offers to read an unreadable mock again", async () => {
+    vi.mocked(api.readMock).mockRejectedValueOnce({ code: "invalid_input", message: "Bad file." });
+    show();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bad file.");
+    await open("Retry");
+    expect(await screen.findByRole("heading", { name: "Users" })).toBeVisible();
+  });
+
+  it("switches between responses from their cards", async () => {
+    show();
+    await open("Add response");
+    expect(screen.getByLabelText("Response 2 status")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /^Response 1,/ }));
+    expect(screen.getByLabelText("Response 1 status")).toBeVisible();
+  });
+
+  it("edits the content type of a response", async () => {
+    vi.mocked(api.saveMock).mockResolvedValue(summary());
+    show();
+    await userEvent.type(await screen.findByLabelText("Response 1 content type"), "text/plain");
+    await open("Save");
+    expect(vi.mocked(api.saveMock).mock.calls[0]![2].routes?.[0]?.responses?.[0]?.headers).toEqual([{ name: "Content-Type", value: "text/plain", enabled: true }]);
+  });
+
+  it("shows the newest hits under the editor", async () => {
+    const hit = (id: number) => ({ id, at_ms: Date.now(), method: "GET", path: `/users/${id}`, query: "", headers: [], body_text: "", body_truncated: false, remote: "r", route_id: "r1", response_id: null, status: 200, duration_ms: 3 });
+    vi.mocked(api.mockLog).mockResolvedValue([1, 2, 3, 4].map(hit));
+    show();
+    const live = await screen.findByRole("region", { name: "Live log" });
+    expect(await within(live).findByText("4 requests")).toBeVisible();
+    expect(within(live).getAllByRole("button")).toHaveLength(3);
+    await userEvent.click(within(live).getByRole("button", { name: /\/users\/4/ }));
+    expect(screen.getByRole("region", { name: "Request detail" })).toHaveTextContent("/users/4");
   });
 });

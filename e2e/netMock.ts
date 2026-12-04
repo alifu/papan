@@ -78,7 +78,9 @@ export async function installNetFake(page: Page): Promise<void> {
         const text = String(a.text).trim();
         const found = (cases as Case[]).find((c) => c.command === text);
         if (!found?.content) throw appError("invalid_input", "That is not a cURL command.");
-        return { content: found.content, warnings: found.warnings };
+        // The fixtures predate scripts; the backend always sends them.
+        const scripts = { enabled: true, pre_request: "", post_response: "" };
+        return { content: { scripts, ...(found.content as object) }, warnings: found.warnings };
       },
       oauth_status: (a: Args) => oauthStatus(a.content),
       oauth_authorize: (a: Args) =>

@@ -1,13 +1,12 @@
-.journeys-panel section + section {
-  margin-top: 8px;
+.tabpanel:has(.journey-tab) {
+  padding: 0;
 }
 
 .journey-tab {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   height: 100%;
-  padding: 8px;
 }
 
 .journey-head {
@@ -15,33 +14,448 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.journey-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  margin-right: auto;
 }
 
 .journey-name {
-  font-size: 14px;
+  padding: 0 4px;
+  margin-left: -4px;
+  font-size: 15px;
   font-weight: 600;
-  min-width: 160px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.journey-name:hover {
+  border-color: var(--border-strong);
+}
+
+.journey-file {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+}
+
+.journey-dirty {
+  margin-left: 8px;
+  color: var(--text-secondary);
+}
+
+.journey-policy,
+.journey-views,
+.journey-timeline-head,
+.journey-node-head,
+.journey-collection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .journey-policy {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  color: var(--text-secondary);
 }
 
-.journey-dirty,
+.journey-views {
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-input);
+  border-radius: 8px;
+}
+
+.journey-views .btn[aria-pressed="true"] {
+  background: var(--bg-selected);
+}
+
+.journey-progress-text {
+  color: var(--accent-default);
+}
+
 .journey-problems {
   margin: 0;
-  font-size: 12px;
-  opacity: 0.8;
+  padding: 6px 20px;
+  color: var(--text-secondary);
+  background: var(--bg-input);
 }
 
 .journey-body-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 280px;
-  gap: 8px;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr) 300px;
   min-height: 0;
+}
+
+@container (max-width: 760px) {
+  .journey-body-row {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+}
+
+@container (max-width: 560px) {
+  .journey-body-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.journey-canvas {
+  min-height: 0;
+  background: var(--bg-app);
+}
+
+.journey-canvas .react-flow {
+  --xy-background-color: var(--bg-app);
+  --xy-background-pattern-color: var(--border-strong);
+  --xy-edge-stroke: var(--border-strong);
+  --xy-edge-stroke-selected: var(--accent-default);
+  --xy-edge-label-background-color: var(--bg-panel);
+  --xy-edge-label-color: var(--text-secondary);
+  --xy-controls-button-background-color: var(--bg-elevated);
+  --xy-controls-button-background-color-hover: var(--bg-hover);
+  --xy-controls-button-color: var(--text-primary);
+  --xy-controls-button-border-color: var(--border-subtle);
+  font-family: var(--font-mono);
+}
+
+.journey-canvas .journey-edge-active .react-flow__edge-path {
+  stroke: var(--accent-default);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.journey-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border-subtle);
+}
+
+.journey-inspector,
+.journey-run,
+.journey-timeline,
+.journey-run-node {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journey-inspector h3,
+.journey-run h3,
+.journey-timeline h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.journey-inspector label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.journey-inspector fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.journey-hint {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.journey-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.journey-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.journey-timeline-head {
+  justify-content: space-between;
+}
+
+.journey-timeline h2.journey-outcome-failed {
+  color: var(--status-error);
+}
+
+.journey-clock,
+.journey-muted {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+}
+
+.journey-progress {
+  flex: none;
+  height: 6px;
+  overflow: hidden;
+  background: var(--bg-hover);
+  border-radius: 3px;
+}
+
+.journey-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent-default);
+}
+
+.journey-steps,
+.journey-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey-steps button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 2px 10px;
+  width: 100%;
+  padding: 6px;
+  color: var(--text-primary);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.journey-steps button:hover {
+  background: var(--bg-hover);
+}
+
+.journey-steps button[aria-current="true"] {
+  background: var(--bg-selected);
+}
+
+.journey-steps .journey-mark {
+  grid-row: span 2;
+}
+
+.journey-step-line,
+.journey-node-line,
+.journey-node-sub,
+.journey-card-line {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.journey-mark {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 16px;
+  color: var(--text-muted);
+}
+
+.journey-mark-passed {
+  color: var(--status-success);
+}
+
+.journey-mark-failed,
+.journey-line-failed {
+  color: var(--status-error);
+}
+
+.journey-line-running {
+  color: var(--accent-default);
+}
+
+.journey-vars {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  border: 1px solid var(--border-subtle);
+  border-collapse: collapse;
+}
+
+.journey-vars tr + tr {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.journey-vars th,
+.journey-vars td {
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+
+.journey-vars th {
+  color: var(--code-key);
+  font-weight: 400;
+  text-align: left;
+}
+
+.journey-vars td {
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.journey-assertion {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--status-error);
+  border-radius: 8px;
+}
+
+.journey-received {
+  color: var(--status-error);
+}
+
+.journey-run-line {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.journey-body {
+  max-height: 160px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--bg-sidebar);
+  border-radius: 8px;
+}
+
+/* Canvas nodes. */
+.journey-node {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 208px;
+  padding: 10px 12px;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-float);
+}
+
+.journey-node-selected {
+  border-color: var(--accent-default);
+  outline: 1px solid var(--accent-default);
+}
+
+.journey-node-running {
+  border-color: var(--accent-default);
+  box-shadow: 0 0 0 4px var(--accent-subtle), var(--shadow-float);
+}
+
+.journey-node-failed {
+  border-color: var(--status-error);
+}
+
+.journey-node-number {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: var(--font-size-small);
+  line-height: 18px;
+  background: var(--bg-hover);
+  border-radius: 5px;
+}
+
+.journey-node-running .journey-node-number {
+  color: var(--accent-on);
+  background: var(--accent-default);
+}
+
+.journey-node-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.journey-node-line {
+  padding: 3px 7px;
+  background: var(--bg-input);
+  border-radius: 5px;
+}
+
+/* Sidebar. The New button shares each collection's row. */
+.journeys-panel section + section {
+  margin-top: 12px;
+}
+
+.journey-collection {
+  justify-content: space-between;
+  padding: 0 0 4px 10px;
+  color: var(--text-secondary);
+}
+
+.journey-card {
+  position: relative;
+  margin-bottom: 4px;
+  border-radius: 8px;
+}
+
+.journey-card:hover {
+  background: var(--bg-hover);
+}
+
+.journey-card-active,
+.journey-card-active:hover {
+  background: var(--bg-selected);
+}
+
+.journey-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 36px 8px 10px;
+  color: var(--text-primary);
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+
+.journey-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.journey-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.journey-card-menu {
+  position: absolute;
+  top: 10px;
+  right: 4px;
 }
 
 .journey-palette {
@@ -50,120 +464,36 @@
   gap: 4px;
 }
 
-.journey-canvas {
-  min-height: 320px;
-  border: 1px solid var(--border, #8884);
-  border-radius: 6px;
-  overflow: hidden;
+.journey-palette h3 {
+  margin: 8px 0 4px 10px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
 }
 
-.journey-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: auto;
+.journey-palette .btn {
+  justify-content: flex-start;
 }
 
-.journey-inspector,
-.journey-run {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* A short window gives the canvas the rows. */
+@media (max-height: 700px) {
+  .journey-head {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .journey-side {
+    padding: 10px 12px;
+  }
 }
 
-.journey-inspector h3,
-.journey-run h3 {
-  margin: 0;
-  font-size: 13px;
+/* React Flow removes the outline from its focusable nodes and edges; put a ring back. */
+.journey-canvas .react-flow__node.react-flow__node:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 10px;
 }
 
-.journey-inspector label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-}
-
-.journey-row {
-  display: flex;
-  gap: 4px;
-  margin: 4px 0;
-}
-
-.journey-row input {
-  min-width: 0;
-  flex: 1;
-}
-
-.journey-body {
-  max-height: 160px;
-  overflow: auto;
-  margin: 0;
-  font-size: 11px;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.journey-node {
-  min-width: 140px;
-  max-width: 220px;
-  padding: 6px 10px;
-  border: 1.5px solid var(--border, #8886);
-  border-radius: 6px;
-  background: var(--surface, Canvas);
-  color: var(--text, CanvasText);
-  font-size: 12px;
-}
-
-.journey-node-selected {
-  border-color: var(--accent, #3b82f6);
-}
-
-.journey-node-running {
-  border-color: #d97706;
-}
-
-.journey-node-passed {
-  border-color: #16a34a;
-}
-
-.journey-node-failed {
-  border-color: #dc2626;
-}
-
-.journey-node-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  text-transform: uppercase;
-  opacity: 0.7;
-}
-
-.journey-node-status {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.journey-node-status-running {
-  background: #d97706;
-}
-
-.journey-node-status-passed {
-  background: #16a34a;
-}
-
-.journey-node-status-failed {
-  background: #dc2626;
-}
-
-.journey-node-title {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.journey-node-sub {
-  opacity: 0.7;
-  overflow-wrap: anywhere;
+.journey-canvas .react-flow__edge.react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--focus-ring);
+  stroke-width: 3;
 }

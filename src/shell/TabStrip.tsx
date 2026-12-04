@@ -1,18 +1,25 @@
 import type { KeyboardEvent } from "react";
 import { Button } from "../ui/Button";
-import { useRequestStore } from "../features/request/requestStore";
-import { useTabsStore } from "./tabsStore";
+import { useCollectionsStore } from "../features/collections/collectionsStore";
+import { currentContent, useRequestStore } from "../features/request/requestStore";
+import { useScratchStore } from "../features/scratch/scratchStore";
+import { MethodBadge } from "../ui/MethodBadge";
+import { tabBadge } from "./tabBadge";
+import { moduleOf, useTabsStore } from "./tabsStore";
 
 export const TAB_PANEL_ID = "tab-panel";
 export const tabButtonId = (id: string): string => `tab-button-${id}`;
 
 export function TabStrip() {
-  const tabs = useTabsStore((s) => s.tabs);
+  const allTabs = useTabsStore((s) => s.tabs);
+  const tabs = allTabs.filter((t) => moduleOf(t) === "requests");
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const activateTab = useTabsStore((s) => s.activateTab);
   const closeTab = useTabsStore((s) => s.closeTab);
   const newTab = useTabsStore((s) => s.newTab);
   const byTab = useRequestStore((s) => s.byTab);
+  const scratch = useScratchStore((s) => s.items);
+  const trees = useCollectionsStore((s) => s.trees);
 
   const handleKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -32,6 +39,7 @@ export function TabStrip() {
       <div role="tablist" aria-label="Open tabs" className="tablist">
         {tabs.map((tab, index) => {
           const selected = tab.id === activeTabId;
+          const badge = tab.location ? tabBadge(tab.location, currentContent(byTab[tab.id]), scratch, trees) : null;
           return (
             <div key={tab.id} className={selected ? "tab tab-selected" : "tab"}>
               <button
@@ -44,6 +52,11 @@ export function TabStrip() {
                 onClick={() => activateTab(tab.id)}
                 onKeyDown={(event) => handleKeyDown(event, index)}
               >
+                {badge ? (
+                  <span aria-hidden="true">
+                    <MethodBadge method={badge} />
+                  </span>
+                ) : null}
                 {byTab[tab.id]?.draft != null ? "• " : ""}
                 {tab.title}
               </button>
@@ -58,6 +71,9 @@ export function TabStrip() {
         })}
       </div>
       <Button icon="plus" aria-label="New tab" onClick={() => void newTab()} />
+      <div className={byTab[activeTabId ?? ""]?.sending ? "request-progress request-progress-on" : "request-progress"} aria-hidden="true">
+        <span className="request-progress-bar" />
+      </div>
     </div>
   );
 }

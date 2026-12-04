@@ -1,7 +1,10 @@
+import { ListState } from "../../ui/ListState";
+import { moveByArrows } from "../../ui/listKeys";
 import { useEffect } from "react";
 import type { HistoryEntry } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
 import { useTabsStore } from "../../shell/tabsStore";
+import { MethodBadge } from "../../ui/MethodBadge";
 import { kindBadge } from "../collections/requestKind";
 import { scratchLocation } from "../locations";
 import { useHistoryStore } from "./historyStore";
@@ -15,6 +18,7 @@ const outcome = (entry: HistoryEntry): string =>
 export function HistoryPanel() {
   const entries = useHistoryStore((s) => s.entries);
   const load = useHistoryStore((s) => s.load);
+  const loadState = useHistoryStore((s) => s.loadState);
   const clear = useHistoryStore((s) => s.clear);
   const restore = useHistoryStore((s) => s.restore);
   const openRequest = useTabsStore((s) => s.openRequest);
@@ -31,15 +35,13 @@ export function HistoryPanel() {
   const now = Date.now();
   return (
     <div className="history-panel">
-      <Button label="Clear" disabled={entries.length === 0} onClick={() => void clear()} />
-      {entries.length === 0 ? (
-        <p className="response-notice">No requests sent yet.</p>
-      ) : (
-        <ul className="history-list">
+      <Button className="history-clear" label="Clear" disabled={entries.length === 0} onClick={() => void clear()} />
+      <ListState load={loadState} count={entries.length} what="history" empty={<p className="empty-text">No requests sent yet.</p>} onRetry={() => void load()}>
+        <ul onKeyDown={moveByArrows(".history-item")} className="history-list">
           {entries.map((entry) => (
             <li key={entry.id}>
               <button type="button" className="history-item" onClick={() => void open(entry.id)}>
-                <span>{kindBadge(entry.kind, entry.method)}</span>
+                <MethodBadge method={kindBadge(entry.kind, entry.method) ?? ""} />
                 <span className="history-url" title={entry.url}>{entry.url}</span>
                 <span className={entry.status === null ? "history-error" : undefined}>{outcome(entry)}</span>
                 <span>{relativeTime(entry.sent_at_ms, now)}</span>
@@ -47,7 +49,7 @@ export function HistoryPanel() {
             </li>
           ))}
         </ul>
-      )}
+      </ListState>
     </div>
   );
 }

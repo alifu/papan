@@ -1,6 +1,6 @@
 import { Button } from "../../ui/Button";
 import type { VariableRow } from "./variableRows";
-import { withTrailing } from "./variableRows";
+import { isEmptyRow, withTrailing } from "./variableRows";
 
 export interface VariableTableProps {
   readonly rows: readonly VariableRow[];
@@ -115,7 +115,7 @@ export function VariableTable({ rows, errors, showCurrent, onChange }: VariableT
                 {row.secret && row.hadPlainValue ? <span className="field-error">{GIT_WARNING}</span> : null}
               </td>
               <td>
-                <Button label="Delete" aria-label={`Delete variable ${n}`} onClick={() => remove(row.id)} />
+                <Button label="Delete" aria-label={`Delete variable ${n}`} disabled={index === shown.length - 1 && isEmptyRow(row)} onClick={() => remove(row.id)} />
               </td>
             </tr>
           );

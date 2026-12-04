@@ -1,3 +1,4 @@
+import { ListState } from "../../ui/ListState";
 import { useEffect, useState } from "react";
 import type { CookieFilter, CookieInput, RequestLocation, StoredCookie } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
@@ -21,21 +22,24 @@ type Prompt =
 export function CookieManager({ location, onClose }: CookieManagerProps) {
   const [cookies, setCookies] = useState<readonly StoredCookie[] | null>(null);
   const [filter, setFilter] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
     api.listCookies(location).then(
       (list) => active && setCookies(list),
       (err) => {
-        if (active) setCookies([]);
+        if (active) setFailed(true);
         reportError(err);
       },
     );
     return () => {
       active = false;
     };
-  }, [location]);
+  }, [location, attempt]);
 
   /** Runs a write that answers the jar's new list. */
   const apply = async (call: () => Promise<readonly StoredCookie[]>): Promise<boolean> => {
@@ -72,8 +76,13 @@ export function CookieManager({ location, onClose }: CookieManagerProps) {
         }
       >
         <input aria-label="Filter cookies" placeholder="Filter by name, domain or path" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        {cookies === null ? <p className="hint">Loading...</p> : null}
-        {cookies !== null && groups.length === 0 ? <p className="hint">No cookies.</p> : null}
+        <ListState
+          load={failed ? "failed" : cookies === null ? "loading" : "ready"}
+          count={groups.length}
+          what="cookies"
+          empty={<p className="hint">No cookies.</p>}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
         {groups.map((group) => (
           <section key={group.domain} aria-label={`Cookies for ${group.domain}`}>
             <h4>

@@ -1,10 +1,13 @@
 import { useState } from "react";
 import type { AppError, ResponseMeta, ScriptReport } from "../../ipc/bindings";
-import { toUserMessage } from "../../ipc/errors";
 import { useDialogsStore } from "../../shell/dialogsStore";
 import { Button } from "../../ui/Button";
+import { Icon } from "../../ui/icons";
+import { StatusPill } from "../../ui/StatusPill";
+import { statusTone } from "../../ui/statusTone";
 import { Tabs } from "../../ui/Tabs";
 import { BodyView } from "./BodyView";
+import { errorText, ResponseEmpty, ResponseError, ResponseSending } from "./ResponseStates";
 import { ConsolePane, firstScriptError, ScriptErrorBanner, testCounts, TestsPane } from "./scriptReports";
 import { formatSize } from "./size";
 import { TimingBar } from "./TimingBar";
@@ -14,19 +17,19 @@ export interface ResponseViewerProps {
   readonly response: ResponseMeta | null;
   readonly error: AppError | null;
   readonly sending: boolean;
+  /** When the send in flight started. */
+  readonly sentAt?: number | null;
   /** Script reports of the last send, pre-request first; empty when no script ran. */
   readonly scripts?: readonly ScriptReport[];
   /** Receives a post-response script line ("Save to variable…"); omit to hide the action. */
   readonly onInsertScriptLine?: (line: string) => void;
+  /** Sends the request again after a failure. */
+  readonly onRetry?: () => void;
 }
 
-type PaneId = "body" | "headers" | "cookies" | "console" | "tests";
+type PaneId = "body" | "headers" | "cookies" | "console" | "tests" | "timeline";
 
-/** `network`, `timeout` and `cancelled` carry user-ready messages from the engine. */
-export const errorText = (error: AppError): string =>
-  error.code === "cancelled" ? "Cancelled" : error.message.trim() || toUserMessage(error);
-
-const statusClass = (status: number): string => `status-${Math.floor(status / 100)}xx`;
+export { errorText };
 
 function PairTable({ label, rows }: { readonly label: string; readonly rows: readonly (readonly [string, string])[] }) {
   if (rows.length === 0) return <p className="response-notice">None.</p>;
@@ -78,35 +81,29 @@ function Loaded({
   readonly onInsertScriptLine?: (line: string) => void;
 }) {
   const [pane, setPane] = useState<PaneId>("body");
-  const [showTiming, setShowTiming] = useState(false);
   const manageCookies = () => useDialogsStore.getState().show("cookies");
   const redirected = response.url !== "";
   return (
     <>
       <div className="response-status" role="status">
-        <strong className={statusClass(response.status)}>
+        <StatusPill tone={statusTone(response.status)}>
           {response.status} {response.status_text}
-        </strong>
-        <span className="timing-anchor">
-          <button
-            type="button"
-            className="timing-trigger"
-            aria-expanded={showTiming}
-            title={`Time to first byte: ${response.ttfb_ms} ms`}
-            onClick={() => setShowTiming((v) => !v)}
-            onKeyDown={(e) => e.key === "Escape" && setShowTiming(false)}
-          >
-            {response.total_ms} ms
-          </button>
-          {showTiming ? (
-            <div className="timing-popover" role="dialog" aria-label="Timing">
-              <TimingBar timing={response.timing} />
-            </div>
-          ) : null}
+        </StatusPill>
+        <button
+          type="button"
+          className="response-stat"
+          title={`Time to first byte: ${response.ttfb_ms} ms`}
+          onClick={() => setPane("timeline")}
+        >
+          <Icon name="clock" />
+          {response.total_ms} ms
+        </button>
+        <span className="response-stat">
+          <Icon name="database" />
+          {formatSize(response.size_bytes)}
         </span>
-        <span>{formatSize(response.size_bytes)}</span>
-        <span>{response.http_version}</span>
-        {redirected ? <span title="Final URL">{response.url}</span> : null}
+        <span className="response-stat">{response.http_version}</span>
+        {redirected ? <span className="response-url" title="Final URL">{response.url}</span> : null}
         {response.truncated ? <span className="response-badge">Truncated</span> : null}
         {response.url.startsWith("https:") && !response.tls_verified ? (
           <span className="response-badge">TLS not verified</span>
@@ -126,6 +123,7 @@ function Loaded({
           { id: "headers", label: "Headers", count: response.headers.length },
           { id: "cookies", label: "Cookies", count: response.cookies.length },
           ...scriptTabs(scripts),
+          { id: "timeline", label: "Timeline" },
         ]}
       >
         {pane === "body" ? <BodyView response={response} onInsertScriptLine={onInsertScriptLine} /> : null}
@@ -133,6 +131,7 @@ function Loaded({
           <PairTable label="Response headers" rows={response.headers.map((h) => [h.name, h.value] as const)} />
         ) : null}
         <ScriptPane pane={pane} scripts={scripts} />
+        {pane === "timeline" ? <div className="response-timeline"><TimingBar timing={response.timing} /></div> : null}
         {pane === "cookies" ? (
           <>
             <Button label="Manage cookies…" onClick={manageCookies} />
@@ -158,13 +157,20 @@ function cookieDetail(c: ResponseMeta["cookies"][number]): string {
   return [c.value, ...attrs].join("; ");
 }
 
-export function ResponseViewer({ response, error, sending, scripts = [], onInsertScriptLine }: ResponseViewerProps) {
+export function ResponseViewer({ response, error, sending, sentAt, scripts = [], onInsertScriptLine, onRetry }: ResponseViewerProps) {
+  // True once a send seen here has been answered, so only that answer fades in.
+  const [wasSending, setWasSending] = useState(sending);
+  const [arrived, setArrived] = useState(false);
+  if (wasSending !== sending) {
+    setWasSending(sending);
+    setArrived(!sending);
+  }
   let content;
   const scriptError = firstScriptError(scripts);
   const banner = scriptError ? <ScriptErrorBanner error={scriptError} /> : null;
-  if (sending) content = <p className="response-notice">Sending...</p>;
+  if (sending) content = <ResponseSending since={sentAt} />;
   else if (error) {
-    const failure = <p className="response-error" role="alert">{errorText(error)}</p>;
+    const failure = <ResponseError error={error} onRetry={onRetry} />;
     // A failed send keeps the report of the pre-request chain that ran before it.
     content = scripts.length > 0 ? <>{failure}{banner}<ScriptsOnly scripts={scripts} /></> : failure;
   } else if (response) {
@@ -181,6 +187,6 @@ export function ResponseViewer({ response, error, sending, scripts = [], onInser
         <ScriptsOnly scripts={scripts} />
       </>
     );
-  } else content = <p className="response-empty">Send a request to see the response.</p>;
-  return <section className="response-viewer" aria-label="Response">{content}</section>;
+  } else content = <ResponseEmpty />;
+  return <section className={arrived ? "response-viewer response-arrived" : "response-viewer"} aria-label="Response">{content}</section>;
 }

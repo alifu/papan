@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { CookieManager } from "../features/cookies/CookieManager";
+import { EnvManager } from "../features/environments/EnvManager";
 import { useActiveLocation } from "../features/environments/useActiveLocation";
 import { CloneDialog } from "../features/git/CloneDialog";
 import { GitDialog } from "../features/git/GitDialog";
@@ -20,6 +21,8 @@ export function ShellDialogs() {
   useEffect(() => {
     if (needsLocation) close();
   }, [needsLocation, close]);
+  if (open === "environments")
+    return <EnvManager collectionId={location?.scope === "collection" ? location.collection_id : null} onClose={close} />;
   if (open === "network") return <NetworkDialog onClose={close} />;
   if (open === "import-curl") return <ImportCurlDialog onClose={close} />;
   if (open === "import-postman") return <ImportPostmanDialog onClose={close} />;

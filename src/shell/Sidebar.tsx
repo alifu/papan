@@ -1,86 +1,56 @@
+import type { ReactNode } from "react";
 import { CollectionsPanel } from "../features/collections/CollectionsPanel";
 import { HistoryPanel } from "../features/history/HistoryPanel";
 import { JourneysPanel } from "../features/journeys/JourneysPanel";
 import { MocksPanel } from "../features/mocks/MocksPanel";
 import { ScratchPanel } from "../features/scratch/ScratchPanel";
+import { useScratchStore } from "../features/scratch/scratchStore";
 import { WebhooksPanel } from "../features/webhooks/WebhooksPanel";
 import { Button } from "../ui/Button";
-import { Icon } from "../ui/icons";
-import { NAV_SECTIONS, useLayoutStore, type NavSection } from "./layoutStore";
-import { NAV_SECTION_META } from "./navSections";
+import { TreeGroup, type TreeGroupProps } from "../ui/TreeGroup";
+import { useDialogsStore } from "./dialogsStore";
+import { useLayoutStore, type Module, type SidebarGroup } from "./layoutStore";
+import { MODULE_META } from "./modules";
 
-function renderSection(section: NavSection, emptyText: string) {
-  if (section === "collections") return <CollectionsPanel />;
-  if (section === "scratch") return <ScratchPanel />;
-  if (section === "webhooks") return <WebhooksPanel />;
-  if (section === "mocks") return <MocksPanel />;
-  if (section === "journeys") return <JourneysPanel />;
-  if (section === "history") return <HistoryPanel />;
-  return <p className="empty-text">{emptyText}</p>;
+function Group({ group, ...props }: Omit<TreeGroupProps, "open" | "onToggle"> & { readonly group: SidebarGroup }) {
+  const open = useLayoutStore((s) => s.openGroups.includes(group));
+  const toggle = useLayoutStore((s) => s.toggleGroup);
+  return <TreeGroup {...props} open={open} onToggle={() => toggle(group)} />;
 }
 
+function RequestsSidebar() {
+  const showDialog = useDialogsStore((s) => s.show);
+  const scratchCount = useScratchStore((s) => s.items.length);
+  return (
+    <>
+      <CollectionsPanel>
+        <Group group="scratch" label="Scratch" icon="note" count={scratchCount || undefined}>
+          <ScratchPanel />
+        </Group>
+        <Group group="history" label="History" icon="history">
+          <HistoryPanel />
+        </Group>
+      </CollectionsPanel>
+      <div className="sidebar-footer">
+        <Button icon="download" label="Import Postman collection" onClick={() => showDialog("import-postman")} />
+      </div>
+    </>
+  );
+}
+
+const SIDEBARS: Readonly<Record<Module, () => ReactNode>> = {
+  requests: () => <RequestsSidebar />,
+  mocks: () => <div className="sidebar-scroll"><MocksPanel /></div>,
+  journeys: () => <div className="sidebar-scroll"><JourneysPanel /></div>,
+  webhooks: () => <div className="sidebar-scroll"><WebhooksPanel /></div>,
+};
+
 export function Sidebar() {
-  const collapsed = useLayoutStore((s) => s.sidebarCollapsed);
-  const activeSection = useLayoutStore((s) => s.activeSection);
-  const setActiveSection = useLayoutStore((s) => s.setActiveSection);
-  const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
-
-  if (collapsed) {
-    return (
-      <nav aria-label="Navigation" className="sidebar sidebar-rail">
-        <Button
-          icon="chevron-right"
-          aria-label="Expand sidebar"
-          onClick={toggleSidebar}
-        />
-      </nav>
-    );
-  }
-
+  const activeModule = useLayoutStore((s) => s.activeModule);
   return (
     <nav aria-label="Navigation" className="sidebar">
-      {NAV_SECTIONS.map((section, index) => {
-        const meta = NAV_SECTION_META[section];
-        const expanded = section === activeSection;
-        return (
-          <section
-            key={section}
-            className={expanded ? "accordion accordion-open" : "accordion"}
-          >
-            <div className="accordion-header">
-              <h2>
-                <button
-                  type="button"
-                  id={`nav-${section}-header`}
-                  aria-expanded={expanded}
-                  aria-controls={`nav-${section}-panel`}
-                  onClick={() => setActiveSection(section)}
-                >
-                  <Icon name={meta.icon} />
-                  <span>{meta.label}</span>
-                </button>
-              </h2>
-              {index === 0 ? (
-                <Button
-                  icon="chevron-left"
-                  aria-label="Collapse sidebar"
-                  onClick={toggleSidebar}
-                />
-              ) : null}
-            </div>
-            {expanded ? (
-              <div
-                role="region"
-                id={`nav-${section}-panel`}
-                aria-labelledby={`nav-${section}-header`}
-                className="accordion-panel"
-              >
-                {renderSection(section, meta.emptyText)}
-              </div>
-            ) : null}
-          </section>
-        );
-      })}
+      {activeModule === "requests" ? null : <h2 className="sidebar-title">{MODULE_META[activeModule].sidebarTitle}</h2>}
+      {SIDEBARS[activeModule]()}
     </nav>
   );
 }

@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 export interface TabItem {
   readonly id: string;
@@ -19,6 +19,33 @@ export interface TabsProps {
 export function Tabs({ tabs, selectedId, onSelect, label, children }: TabsProps) {
   const uid = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+
+  const indicator = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+
+  // Placed after every render, since a count can widen a tab without changing the selection.
+  useLayoutEffect(() => {
+    const line = indicator.current;
+    const tab = buttons.current.get(selectedId);
+    if (!line || !tab) return;
+    const place = () => {
+      line.style.transform = `translateX(${tab.offsetLeft}px)`;
+      line.style.width = `${tab.offsetWidth}px`;
+    };
+    if (placed.current) place();
+    else {
+      // The first placement must not slide in from the corner.
+      line.style.transition = "none";
+      place();
+      void line.offsetWidth;
+      line.style.transition = "";
+      placed.current = true;
+    }
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(tab);
+    return () => observer.disconnect();
+  });
 
   const move = (id: string) => {
     onSelect(id);
@@ -62,10 +89,16 @@ export function Tabs({ tabs, selectedId, onSelect, label, children }: TabsProps)
               onKeyDown={(event) => onKeyDown(event, index)}
             >
               {tab.label}
-              {tab.count !== undefined && tab.count > 0 ? ` (${tab.count})` : ""}
+              {tab.count !== undefined && tab.count > 0 ? (
+                <>
+                  {" "}
+                  <span className="tabs-count">{tab.count}</span>
+                </>
+              ) : null}
             </button>
           );
         })}
+        <span ref={indicator} className="tabs-indicator" aria-hidden="true" />
       </div>
       <div
         role="tabpanel"

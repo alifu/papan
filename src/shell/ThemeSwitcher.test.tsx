@@ -23,17 +23,21 @@ describe("ThemeSwitcher", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders three radios with System checked", () => {
+  const openMenu = () => userEvent.click(screen.getByRole("menuitem", { name: "Theme" }));
+
+  it("offers three modes with System checked", async () => {
     render(<Harness />);
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
-    expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+    await openMenu();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(3);
+    expect(screen.getByRole("menuitemradio", { name: "System" })).toBeChecked();
   });
 
-  it("choosing Dark checks it and sets data-theme", async () => {
+  it("choosing Dark sets data-theme and checks it", async () => {
     render(<Harness />);
-    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
-
-    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
+    await openMenu();
+    expect(screen.getByRole("menuitemradio", { name: "Dark" })).toBeChecked();
   });
 });

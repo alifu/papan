@@ -1,3 +1,4 @@
+import { Button } from "./Button";
 import { dismissToast, useToastStore } from "./toastStore";
 
 /** Bottom-right toast stack. Mount once in the app shell. */
@@ -12,14 +13,7 @@ export function ToastHost() {
           role={toast.kind === "error" ? "alert" : "status"}
         >
           <span className="toast-message">{toast.message}</span>
-          <button
-            type="button"
-            className="toast-close"
-            aria-label="Dismiss"
-            onClick={() => dismissToast(toast.id)}
-          >
-            {"×"}
-          </button>
+          <Button icon="close" aria-label="Dismiss" className="toast-close" onClick={() => dismissToast(toast.id)} />
         </div>
       ))}
     </div>

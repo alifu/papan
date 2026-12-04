@@ -1,21 +1,66 @@
-import { useEffect, useState } from "react";
-import type { Capture, WebhookListener } from "../../ipc/bindings";
+import { useCallback, useEffect, useState } from "react";
+import type { Capture, KeyValue, WebhookListener } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
+import { CodeEditor } from "../../ui/code/CodeEditor";
+import { MethodBadge } from "../../ui/MethodBadge";
+import { Tabs } from "../../ui/Tabs";
 import { reportError, showToast } from "../../ui/toastStore";
 import { copyText } from "../response/clipboard";
 import { captureToCurl } from "./curl";
+import { keyHeaders, prettyBody, queryRows, rawRequest } from "./listenerState";
 import { useWebhookStore } from "./webhookStore";
 
-function prettyBody(capture: Capture): string {
-  if (capture.truncated) return "Body exceeded the limit and was not stored.";
-  if (capture.body_text !== null) {
-    try {
-      return JSON.stringify(JSON.parse(capture.body_text), null, 2);
-    } catch {
-      return capture.body_text;
-    }
-  }
-  return capture.body_base64 ?? "";
+const languageOf = (type: string) => (type.includes("json") ? "json" : type.includes("xml") ? "xml" : "text");
+
+function Pairs({ label, rows }: { readonly label: string; readonly rows: readonly (readonly [string, string])[] }) {
+  return (
+    <table className="capture-pairs" aria-label={label}>
+      <tbody>
+        {rows.map(([name, value], index) => (
+          <tr key={index}>
+            <th scope="row">{name}</th>
+            <td>{value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const pairsOf = (headers: readonly KeyValue[]) => headers.map((h) => [h.name, h.value] as const);
+
+function CaptureSections({ capture }: { readonly capture: Capture }) {
+  const [tab, setTab] = useState("body");
+  const query = queryRows(capture.query);
+  const telling = keyHeaders(capture.headers);
+  return (
+    <Tabs
+      label="Capture sections"
+      selectedId={tab}
+      onSelect={setTab}
+      tabs={[
+        { id: "body", label: "Body" },
+        { id: "headers", label: "Headers", count: capture.headers.length },
+        { id: "query", label: "Query", count: query.length },
+        { id: "raw", label: "Raw" },
+      ]}
+    >
+      {tab === "headers" ? (
+        <Pairs label="Headers" rows={pairsOf(capture.headers)} />
+      ) : tab === "query" ? (
+        query.length === 0 ? <p className="empty-text">No query parameters.</p> : <Pairs label="Query parameters" rows={query} />
+      ) : tab === "raw" ? (
+        <pre className="capture-raw" aria-label="Raw request">{rawRequest(capture)}</pre>
+      ) : (
+        <div className="capture-body">
+          {telling.length > 0 ? <Pairs label="Key headers" rows={pairsOf(telling)} /> : null}
+          <div className="capture-code">
+            <CodeEditor ariaLabel="Capture body" language={languageOf(capture.summary.content_type)} readOnly lineNumbers value={prettyBody(capture)} />
+          </div>
+        </div>
+      )}
+    </Tabs>
+  );
 }
 
 export interface CaptureDetailProps {
@@ -26,21 +71,30 @@ export interface CaptureDetailProps {
 export function CaptureDetail({ listener, captureId }: CaptureDetailProps) {
   const id = listener.config.id;
   const [capture, setCapture] = useState<Capture | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    let current = true;
-    void useWebhookStore
-      .getState()
-      .readCapture(id, captureId)
-      .then((next) => {
-        if (current) setCapture(next);
-      });
-    return () => {
-      current = false;
-    };
+  const read = useCallback(async () => {
+    setFailed(false);
+    const next = await useWebhookStore.getState().readCapture(id, captureId);
+    setCapture(next);
+    setFailed(next === null);
   }, [id, captureId]);
 
-  if (!capture) return <div className="capture-detail" aria-busy="true" />;
+  useEffect(() => {
+    void read();
+  }, [read]);
+
+  if (failed) {
+    return (
+      <div className="empty-state">
+        <h2>This capture could not be read</h2>
+        <div className="empty-actions">
+          <Button label="Retry" onClick={() => void read()} />
+        </div>
+      </div>
+    );
+  }
+  if (!capture || capture.summary.id !== captureId) return <div className="capture-detail" aria-busy="true" />;
 
   const copyCurl = async () => {
     try {
@@ -53,24 +107,16 @@ export function CaptureDetail({ listener, captureId }: CaptureDetailProps) {
 
   return (
     <section className="capture-detail" aria-label="Capture detail">
-      <div className="webhook-head">
-        <strong>
-          {capture.summary.method} {capture.summary.path}
-        </strong>
-        <span>from {capture.remote}</span>
-        <Button label="Replay as new request" onClick={() => void useWebhookStore.getState().replay(id, captureId)} />
-        <Button label="Copy as cURL" onClick={() => void copyCurl()} />
+      <div className="capture-detail-head">
+        <span className="capture-chip">
+          <MethodBadge method={capture.summary.method} />
+          <span>{capture.summary.path}</span>
+        </span>
+        <span className="capture-remote">{`from ${capture.remote}`}</span>
+        <Button icon="copy" label="Copy as cURL" onClick={() => void copyCurl()} />
+        <Button variant="primary" icon="play" label="Replay as new request" onClick={() => void useWebhookStore.getState().replay(id, captureId)} />
       </div>
-      {capture.query !== "" ? <p>Query: {capture.query}</p> : null}
-      <dl className="capture-headers" aria-label="Headers">
-        {capture.headers.map((h, index) => (
-          <div key={index} style={{ display: "contents" }}>
-            <dt>{h.name}</dt>
-            <dd>{h.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <pre aria-label="Body">{prettyBody(capture)}</pre>
+      <CaptureSections capture={capture} />
     </section>
   );
 }

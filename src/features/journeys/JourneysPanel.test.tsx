@@ -6,7 +6,10 @@ import { makeTree } from "../../test/fixtures";
 import { useToastStore } from "../../ui/toastStore";
 import { useCollectionsStore } from "../collections/collectionsStore";
 import * as api from "./api";
+import { useJourneyDraftStore } from "./journeyDraftStore";
+import { newJourney } from "./journeyModel";
 import { JourneysPanel } from "./JourneysPanel";
+import { NoJourney } from "./JourneyStates";
 import { useJourneyStore } from "./journeyStore";
 
 vi.mock("./api");
@@ -18,7 +21,7 @@ const listed = [
 describe("JourneysPanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useCollectionsStore.setState({ trees: [makeTree()] });
+    useCollectionsStore.setState({ trees: [makeTree()], status: "ready" });
     useJourneyStore.setState({ byCollection: {}, runs: {} });
     useToastStore.setState({ toasts: [] });
     useTabsStore.setState({ tabs: [], activeTabId: null });
@@ -34,7 +37,7 @@ describe("JourneysPanel", () => {
   it("lists journeys and opens one in a tab", async () => {
     render(<JourneysPanel />);
     await userEvent.click(
-      await screen.findByRole("button", { name: /^Signup\s*4/ }),
+      await screen.findByRole("button", { name: "Signup, 3 steps · not run" }),
     );
     expect(useTabsStore.getState().tabs[0]).toMatchObject({
       kind: "journey",
@@ -68,5 +71,38 @@ describe("JourneysPanel", () => {
       expect(useTabsStore.getState().tabs).toHaveLength(0),
     );
     expect(api.deleteJourney).toHaveBeenCalledWith("c1", "signup.journey.yaml");
+  });
+
+  it("offers the node palette for the open journey", async () => {
+    useTabsStore.getState().openJourney("c1", "signup.journey.yaml", "Signup");
+    vi.mocked(api.readJourney).mockResolvedValue(newJourney("Signup"));
+    await useJourneyDraftStore.getState().load("c1", "signup.journey.yaml");
+    render(<JourneysPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Add Delay node" }));
+    expect(useJourneyDraftStore.getState().entries["c1/signup.journey.yaml"]!.draft.nodes).toHaveLength(2);
+  });
+});
+
+describe("NoJourney", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useCollectionsStore.setState({ trees: [makeTree()] });
+    useTabsStore.setState({ tabs: [], activeTabId: null });
+  });
+
+  it("explains journeys and makes the first one", async () => {
+    useJourneyStore.setState({ byCollection: {}, runs: {} });
+    vi.mocked(api.saveJourney).mockResolvedValue(listed[0]!);
+    vi.mocked(api.listJourneys).mockResolvedValue([]);
+    render(<NoJourney />);
+    expect(await screen.findByRole("heading", { name: "No journeys yet" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "New journey" }));
+    await vi.waitFor(() => expect(useTabsStore.getState().tabs).toHaveLength(1));
+  });
+
+  it("asks for a collection first", () => {
+    useCollectionsStore.setState({ trees: [] });
+    render(<NoJourney />);
+    expect(screen.getByRole("heading", { name: "No collection open" })).toBeVisible();
   });
 });

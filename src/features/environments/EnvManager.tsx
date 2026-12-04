@@ -1,3 +1,4 @@
+import { ListState } from "../../ui/ListState";
 import { useState } from "react";
 import type { VarScope } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
@@ -44,7 +45,7 @@ export function EnvManager({ collectionId, onClose }: EnvManagerProps) {
   const store = useEnvStore();
   const environments = (collectionId ? store.byCollection[collectionId]?.environments : undefined) ?? [];
   const scope = scopeOf(selection, collectionId);
-  const { rows, errors, loading, dirty, setRows, save } = useScopeRows(scope);
+  const { rows, errors, loading, failed, retry, dirty, setRows, save } = useScopeRows(scope);
   const storage = store.storage;
 
   /** Runs `action` now, or after the user agrees to drop unsaved edits. */
@@ -131,8 +132,8 @@ export function EnvManager({ collectionId, onClose }: EnvManagerProps) {
           <div className="env-editor">
             {selectedEnv?.invalid ? (
               <p className="field-error">This environment file could not be read. It can only be deleted.</p>
-            ) : loading ? (
-              <p className="hint">Loading...</p>
+            ) : loading || failed ? (
+              <ListState load={failed ? "failed" : "loading"} count={0} what="variables" empty={null} onRetry={retry} />
             ) : (
               <VariableTable rows={rows} errors={errors} showCurrent={selection.kind !== "global"} onChange={setRows} />
             )}

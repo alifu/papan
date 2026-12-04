@@ -1,12 +1,20 @@
+import { useEffect, useRef } from "react";
 import type { MEnv } from "./mockModel";
 import { HeadersEditor } from "./HeadersEditor";
 
 export interface MockSettingsProps {
   readonly mock: MEnv;
   readonly onChange: (mock: MEnv) => void;
+  /** Puts the cursor in the port field (after a taken port). */
+  readonly focusPort?: boolean;
 }
 
-export function MockSettings({ mock, onChange }: MockSettingsProps) {
+export function MockSettings({ mock, onChange, focusPort }: MockSettingsProps) {
+  const port = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusPort) port.current?.select();
+    if (focusPort) port.current?.focus();
+  }, [focusPort]);
   return (
     <fieldset className="mock-settings">
       <legend>Environment</legend>
@@ -22,6 +30,7 @@ export function MockSettings({ mock, onChange }: MockSettingsProps) {
         <label>
           Port (0 = any free port)
           <input
+            ref={port}
             aria-label="Port"
             inputMode="numeric"
             value={mock.port}
@@ -37,20 +46,6 @@ export function MockSettings({ mock, onChange }: MockSettingsProps) {
             value={mock.prefix}
             placeholder="api/v1"
             onChange={(e) => onChange({ ...mock, prefix: e.target.value })}
-          />
-        </label>
-        <label>
-          Latency (ms)
-          <input
-            aria-label="Latency"
-            inputMode="numeric"
-            value={mock.latency_ms}
-            onChange={(e) =>
-              onChange({
-                ...mock,
-                latency_ms: Math.max(0, Number(e.target.value) || 0),
-              })
-            }
           />
         </label>
       </div>

@@ -24,16 +24,14 @@ const tab = (over: Partial<WsTab>): WsTab => ({
   restored: false,
   ...over,
 });
-const setup = (over: { dirty?: boolean; onSave?: () => void; url?: string } = {}) =>
+const setup = (over: { url?: string } = {}) =>
   render(
     <SubscriptionBar
       tabId="t"
       location={loc}
       content={{ ...content, subscription: { url: over.url ?? "", init_payload: "" } }}
       variables={[]}
-      dirty={over.dirty ?? false}
       onUrl={vi.fn()}
-      onSave={over.onSave ?? vi.fn()}
     />,
   );
 
@@ -76,12 +74,5 @@ describe("SubscriptionBar", () => {
     setup();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     expect(screen.getByLabelText("Subscription status")).toHaveTextContent("Stopping");
-  });
-
-  it("saves when dirty", async () => {
-    const onSave = vi.fn();
-    setup({ dirty: true, onSave });
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalled();
   });
 });

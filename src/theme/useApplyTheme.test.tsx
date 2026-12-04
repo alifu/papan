@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installMemoryStorage } from "../ui/memoryStorage";
 import { installMatchMedia } from "./matchMediaMock";
 import { useThemeStore } from "./themeStore";
-import { useApplyTheme } from "./useApplyTheme";
+import { applyTheme, useApplyTheme } from "./useApplyTheme";
 
 describe("useApplyTheme", () => {
   beforeEach(() => {
@@ -14,6 +14,23 @@ describe("useApplyTheme", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("cross-fades a later theme change, but not the first one, and never with reduced motion", () => {
+    const transition = vi.fn((update: () => void) => update());
+    Object.assign(document, { startViewTransition: transition });
+    let motion = true;
+    vi.stubGlobal("matchMedia", () => ({ matches: motion }));
+    applyTheme("light");
+    expect(transition).not.toHaveBeenCalled();
+    applyTheme("dark");
+    expect(transition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    motion = false;
+    applyTheme("light");
+    expect(transition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    Reflect.deleteProperty(document, "startViewTransition");
   });
 
   it("sets data-theme from the system setting", () => {

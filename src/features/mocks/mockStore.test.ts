@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useToastStore } from "../../ui/toastStore";
 import * as api from "./api";
 import { MAX_LOG_IN_UI, mockKey, useMockStore } from "./mockStore";
 
@@ -71,5 +72,53 @@ describe("mockStore", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("starting a mock", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useMockStore.setState({ byCollection: {}, logs: {}, starting: {}, startErrors: {} });
+    vi.mocked(api.listMocks).mockResolvedValue([]);
+  });
+
+  it("is marked while it starts", async () => {
+    let done: (url: string) => void = () => {};
+    vi.mocked(api.startMock).mockReturnValue(new Promise((resolve) => (done = resolve)));
+    const started = useMockStore.getState().start("c1", "a");
+    expect(useMockStore.getState().starting["c1/a"]).toBe(true);
+    done("http://127.0.0.1:1");
+    await started;
+    expect(useMockStore.getState().starting["c1/a"]).toBeUndefined();
+  });
+
+  it("remembers why it failed until it is stopped or started", async () => {
+    vi.mocked(api.startMock).mockRejectedValue({ code: "invalid_input", message: "Port 1 is already in use." });
+    await useMockStore.getState().start("c1", "a");
+    expect(useMockStore.getState().startErrors["c1/a"]).toBe("Port 1 is already in use.");
+    vi.mocked(api.stopMock).mockResolvedValue(null);
+    await useMockStore.getState().stop("c1", "a");
+    expect(useMockStore.getState().startErrors["c1/a"]).toBeUndefined();
+  });
+});
+
+describe("start failures", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useToastStore.setState({ toasts: [] });
+    useMockStore.setState({ byCollection: {}, logs: {}, starting: {}, startErrors: {} });
+    vi.mocked(api.listMocks).mockResolvedValue([]);
+  });
+
+  it("adds no toast for a taken port, which the screen explains in place", async () => {
+    vi.mocked(api.startMock).mockRejectedValue({ code: "invalid_input", message: "Port 1 is already in use. Choose another." });
+    await useMockStore.getState().start("c1", "a");
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+
+  it("still toasts any other failure", async () => {
+    vi.mocked(api.startMock).mockRejectedValue({ code: "invalid_input", message: "Bad certificate." });
+    await useMockStore.getState().start("c1", "a");
+    expect(useToastStore.getState().toasts).toHaveLength(1);
   });
 });

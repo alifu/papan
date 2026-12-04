@@ -11,13 +11,11 @@ export interface SubscriptionBarProps {
   readonly location: RequestLocation;
   readonly content: RequestContent;
   readonly variables: readonly EffectiveVariable[] | undefined;
-  readonly dirty: boolean;
   readonly onUrl: (url: string) => void;
-  readonly onSave: () => void;
 }
 
 /** The URL bar of a subscription: Start / Stop instead of Send, a status pill and the derived ws(s) URL. */
-export function SubscriptionBar({ tabId, location, content, variables, dirty, onUrl, onSave }: SubscriptionBarProps) {
+export function SubscriptionBar({ tabId, location, content, variables, onUrl }: SubscriptionBarProps) {
   const tab = useWsStore((s) => s.byTab[tabId]);
   const actions = useWsStore.getState;
   const status = tab?.status ?? "idle";
@@ -50,7 +48,6 @@ export function SubscriptionBar({ tabId, location, content, variables, dirty, on
           {statusText(tab)}
         </span>
         <Button label={live ? "Stop" : "Start"} disabled={status === "closing"} onClick={toggle} />
-        <Button label="Save" disabled={!dirty} onClick={onSave} />
       </div>
       <p className="ws-protocol" aria-label="Subscription endpoint">
         {wsUrlOf(content.url, subscriptionOf(content).url)}

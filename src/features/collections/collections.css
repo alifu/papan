@@ -1,32 +1,119 @@
-.panel-actions {
+.collections-panel {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 8px;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.tree {
+.collections-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 10px 8px 16px;
+}
+
+.collections-header .sidebar-title {
+  flex: 1;
+  padding: 0;
+}
+
+.collections-header .menu-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.collections-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 0 10px 10px;
+  padding: 0 10px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.collections-filter:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.collections-filter input,
+.collections-filter input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.panel-actions {
+  display: flex;
+  margin-bottom: 2px;
+}
+
+.scratch-new .menu-trigger {
+  height: 28px;
+  padding: 0 8px;
+  font-size: var(--font-size);
+}
+
+.tree,
+.scratch-list {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .tree-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 20px;
-  padding-right: 2px;
-  cursor: default;
+  gap: 6px;
+  flex: none;
+  height: 30px;
+  padding-right: 6px;
+  color: var(--text-secondary);
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
   white-space: nowrap;
 }
 
+.tree-collection,
+.tree-folder {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
 .tree-row:hover {
-  background: var(--button-hover-bg);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tree-row[aria-selected="true"],
+.scratch-list .tree-row:has([aria-current="true"]) {
+  background: var(--bg-selected);
+  color: var(--text-primary);
 }
 
 .tree-row:focus-visible {
-  outline: 1px dotted var(--color-focus);
-  outline-offset: -1px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.tree-chevron {
+  display: flex;
+  flex: none;
+  width: 13px;
+  color: var(--text-muted);
 }
 
 .tree-label {
@@ -36,30 +123,39 @@
   text-overflow: ellipsis;
 }
 
-.tree-method {
-  color: var(--color-text-muted);
+.tree-count {
+  color: var(--text-muted);
   font-size: var(--font-size-small);
+  font-weight: 400;
 }
 
 .tree-invalid .tree-label,
 .tree-missing .tree-label {
-  color: var(--color-error-text);
+  color: var(--status-error);
   font-style: italic;
 }
 
 .tree-menu .menu-trigger {
-  height: 16px;
-  padding: 0 2px;
-  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  padding: 0;
 }
 
+/* Hidden rows menus take no room, so counts stay aligned to the edge. */
 .tree-menu {
+  width: 0;
+  overflow: hidden;
   opacity: 0;
 }
 
 .tree-row:hover .tree-menu,
 .tree-row:focus-within .tree-menu,
 .tree-menu:has([aria-expanded="true"]) {
+  width: auto;
+  overflow: visible;
   opacity: 1;
 }
 
@@ -71,16 +167,11 @@
 
 .field-error {
   margin: 4px 0 0;
-  color: var(--color-error-text);
+  color: var(--status-error);
 }
 
 .dialog-message {
   margin: 0;
-}
-
-.scratch-list {
-  display: flex;
-  flex-direction: column;
 }
 
 .field-row {
@@ -97,11 +188,3 @@
   max-width: 640px;
 }
 
-.request-line {
-  display: flex;
-  gap: 4px;
-}
-
-.request-line input {
-  flex: 1;
-}

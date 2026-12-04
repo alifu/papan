@@ -58,10 +58,11 @@ test.describe("journeys", () => {
     await expect(canvas.locator(".react-flow__edge")).toHaveCount(1);
 
     await page.getByRole("button", { name: "Tidy up" }).click();
-    await page.getByRole("button", { name: "Run" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(canvas.getByRole("img", { name: "Passed" })).toHaveCount(2);
     await expect(canvas.getByText("×2")).toHaveCount(0);
-    await expect(page.getByText("Run passed (2 steps)")).toBeVisible();
+    await expect(page.getByText("Run passed", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Passed" })).toBeVisible();
     await shot(page, "5-ran");
   });
 });

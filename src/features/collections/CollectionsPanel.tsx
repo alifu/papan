@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { ListState } from "../../ui/ListState";
+import { useState, type ReactNode } from "react";
 import type { RequestKind, ScriptTarget } from "../../ipc/bindings";
 import { useDialogsStore } from "../../shell/dialogsStore";
 import { useTabsStore } from "../../shell/tabsStore";
-import { Button } from "../../ui/Button";
+import { Icon } from "../../ui/icons";
+import { Menu } from "../../ui/Menu";
 import { reportError } from "../../ui/toastStore";
 import { collectionLocation } from "../locations";
 import * as api from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { useCollectionsStore } from "./collectionsStore";
+import { listLoad, useCollectionsStore } from "./collectionsStore";
 import { NameDialog } from "./NameDialog";
 import type { RowActions } from "./rowMenu";
 import { ScriptsDialog } from "./ScriptsDialog";
@@ -33,10 +35,13 @@ function deleteMessage(row: TreeRowModel): string {
     : `Delete "${row.name}"? This cannot be undone.`;
 }
 
-export function CollectionsPanel() {
+/** `children` sit under the filter, above the collection tree. */
+export function CollectionsPanel({ children }: { readonly children?: ReactNode }) {
+  const status = useCollectionsStore((s) => s.status);
   const trees = useCollectionsStore((s) => s.trees);
   const store = useCollectionsStore;
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [query, setQuery] = useState("");
   const closeDialog = () => setDialog(null);
 
   const openRequestTab = (collectionId: string, path: string, title: string) =>
@@ -134,30 +139,42 @@ export function CollectionsPanel() {
 
   return (
     <div className="collections-panel">
-      <div className="panel-actions">
-        <Button
+      <div className="collections-header">
+        <h2 className="sidebar-title">Collections</h2>
+        <Menu
+          label="Add collection"
           icon="plus"
-          label="New Collection"
-          onClick={() => setDialog({ kind: "newCollection" })}
-        />
-        <Button
-          icon="folder-open"
-          label="Open Collection"
-          onClick={() => void store.getState().open()}
+          className="menu-end"
+          items={[
+            { label: "New Collection", onSelect: () => setDialog({ kind: "newCollection" }) },
+            { label: "Open Collection", onSelect: () => void store.getState().open() },
+          ]}
         />
       </div>
-      {trees.length === 0 ? (
-        <p className="empty-text">{EMPTY_TEXT}</p>
-      ) : (
-        <TreeView
-          trees={trees}
-          actions={actions}
-          onOpenRequest={(row) =>
-            openRequestTab(row.collectionId, row.path, row.name)
-          }
-          onMove={(row, folder, index) => void move(row, folder, index)}
-        />
+      {trees.length === 0 ? null : (
+        <label className="collections-filter">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label="Filter collections"
+            placeholder="Filter"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
       )}
+      <div className="sidebar-scroll">
+        {children}
+        <ListState load={listLoad(status)} count={trees.length} what="collections" empty={<p className="empty-text">{EMPTY_TEXT}</p>} onRetry={() => void useCollectionsStore.getState().load()}>
+          <TreeView
+            trees={trees}
+            query={query}
+            actions={actions}
+            onOpenRequest={(row) => openRequestTab(row.collectionId, row.path, row.name)}
+            onMove={(row, folder, index) => void move(row, folder, index)}
+          />
+        </ListState>
+      </div>
       {dialog &&
       dialog.kind !== "delete" &&
       dialog.kind !== "scripts" &&

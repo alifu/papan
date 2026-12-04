@@ -5,18 +5,23 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly icon?: IconName;
   readonly label?: string;
   readonly pressed?: boolean;
+  /** "primary" is the one main action of a view. */
+  readonly variant?: "default" | "primary";
 }
 
-/** Bevel button. Icon-only buttons must pass `aria-label`. */
+/** Push button. Icon-only buttons must pass `aria-label`. */
 export function Button({
   icon,
   label,
   pressed,
+  variant = "default",
   className,
   type = "button",
   ...rest
 }: ButtonProps) {
-  const classes = ["btn", className].filter(Boolean).join(" ");
+  const classes = ["btn", variant === "primary" && "btn-primary", icon && !label && "btn-icon", className]
+    .filter(Boolean)
+    .join(" ");
   return (
     <button
       type={type}

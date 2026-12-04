@@ -1,10 +1,12 @@
+import { ListState } from "../../ui/ListState";
+import { moveByArrows } from "../../ui/listKeys";
 import { useState } from "react";
 import type { ScratchItem } from "../../ipc/bindings";
 import { useTabsStore } from "../../shell/tabsStore";
-import { Icon } from "../../ui/icons";
 import { Menu } from "../../ui/Menu";
+import { MethodBadge } from "../../ui/MethodBadge";
 import { NameDialog } from "../collections/NameDialog";
-import { kindBadge, kindIcon, REQUEST_KIND_OPTIONS } from "../collections/requestKind";
+import { kindBadge, REQUEST_KIND_OPTIONS } from "../collections/requestKind";
 import { scratchLocation } from "../locations";
 import { MoveToCollectionDialog } from "./MoveToCollectionDialog";
 import { useScratchStore } from "./scratchStore";
@@ -18,6 +20,11 @@ const EMPTY_TEXT = "No scratch requests yet.";
 
 export function ScratchPanel() {
   const items = useScratchStore((s) => s.items);
+  const loadState = useScratchStore((s) => s.loadState);
+  const openId = useTabsStore((s) => {
+    const location = s.tabs.find((t) => t.id === s.activeTabId)?.location;
+    return location?.scope === "scratch" ? location.id : null;
+  });
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const closeDialog = () => setDialog(null);
 
@@ -26,26 +33,25 @@ export function ScratchPanel() {
       <div className="panel-actions">
         <Menu
           label="New Request"
+          className="scratch-new"
           items={REQUEST_KIND_OPTIONS.map(({ kind, label }) => ({
             label,
             onSelect: () => void useScratchStore.getState().create(kind),
           }))}
         />
       </div>
-      {items.length === 0 ? (
-        <p className="empty-text">{EMPTY_TEXT}</p>
-      ) : (
-        <ul className="scratch-list" aria-label="Scratch requests">
+      <ListState load={loadState} count={items.length} what="scratch requests" empty={<p className="empty-text">{EMPTY_TEXT}</p>} onRetry={() => void useScratchStore.getState().load()}>
+        <ul onKeyDown={moveByArrows(".scratch-open")} className="scratch-list" aria-label="Scratch requests">
           {items.map((item) => (
             <li key={item.id} className="tree-row">
               <button
                 type="button"
                 className="scratch-open"
+                aria-current={item.id === openId ? "true" : undefined}
                 onClick={() => useTabsStore.getState().openRequest(scratchLocation(item.id), item.name)}
               >
-                <Icon name={kindIcon(item.kind)} />
+                <MethodBadge method={kindBadge(item.kind, item.method) ?? ""} />
                 <span className="tree-label">{item.name}</span>
-                <span className="tree-method">{kindBadge(item.kind, item.method)}</span>
               </button>
               <Menu
                 label={`Actions for ${item.name}`}
@@ -60,7 +66,7 @@ export function ScratchPanel() {
             </li>
           ))}
         </ul>
-      )}
+      </ListState>
       {dialog?.kind === "rename" ? (
         <NameDialog
           title="Rename"

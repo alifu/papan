@@ -1,3 +1,4 @@
+import type { LoadState } from "../../ui/loadState";
 import { create } from "zustand";
 import type { RequestKind, ScratchItem } from "../../ipc/bindings";
 import { showToast, reportError } from "../../ui/toastStore";
@@ -8,6 +9,7 @@ import * as api from "./api";
 
 export interface ScratchState {
   readonly items: readonly ScratchItem[];
+  readonly loadState: LoadState;
   load: () => Promise<void>;
   create: (kind?: RequestKind) => Promise<ScratchItem | null>;
   rename: (id: string, name: string) => Promise<boolean>;
@@ -30,9 +32,12 @@ export const useScratchStore = create<ScratchState>()((set, get) => {
 
   return {
     items: [],
+    loadState: "loading",
     load: async () => {
+      if (get().loadState === "failed") set({ loadState: "loading" });
       const items = await attempt(api.listScratch);
-      if (items) set({ items });
+      if (items === null) set({ loadState: "failed" });
+      else set({ items: items ?? get().items, loadState: "ready" });
     },
     create: async (kind = "http") => {
       const item = await attempt(() => api.createScratch(kind));

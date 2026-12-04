@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { motionAllowed } from "../ui/motion";
 import {
   DARK_SCHEME_QUERY,
   resolveTheme,
@@ -6,8 +7,15 @@ import {
   type ResolvedTheme,
 } from "./themeStore";
 
+/** Cross-fades a change of theme where the webview can; the first theme is set at once. */
 export function applyTheme(theme: ResolvedTheme): void {
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  const set = () => {
+    root.dataset.theme = theme;
+  };
+  const changing = root.dataset.theme !== undefined && root.dataset.theme !== theme;
+  if (changing && motionAllowed() && typeof document.startViewTransition === "function") document.startViewTransition(set);
+  else set();
 }
 
 /** Keeps `<html data-theme>` in sync with the chosen mode and the OS setting. */

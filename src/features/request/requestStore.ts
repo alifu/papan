@@ -22,6 +22,8 @@ export interface TabRequest {
   readonly draft: RequestContent | null;
   readonly missing: boolean;
   readonly sending: boolean;
+  /** When the last send started. */
+  readonly sentAt: number | null;
   readonly requestId: string | null;
   readonly response: ResponseMeta | null;
   readonly error: AppError | null;
@@ -50,6 +52,7 @@ const EMPTY_TAB: TabRequest = {
   draft: null,
   missing: false,
   sending: false,
+  sentAt: null,
   requestId: null,
   response: null,
   error: null,
@@ -124,7 +127,7 @@ export const useRequestStore = create<RequestState>()((set, get) => {
       const content = currentContent(get().byTab[tabId]);
       if (!content || tabOf(tabId).sending || runsSubscription(content)) return;
       const requestId = crypto.randomUUID();
-      patch(tabId, { sending: true, requestId, error: null, scripts: [] });
+      patch(tabId, { sending: true, sentAt: Date.now(), requestId, error: null, scripts: [] });
       const superseded = () => tabOf(tabId).requestId !== requestId;
       try {
         const outcome = await api.sendRequestOutcome(requestId, location, content);

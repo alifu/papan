@@ -5,6 +5,7 @@ import * as api from "./api";
 
 export interface NetworkState {
   readonly settings: NetworkSettings | null;
+  readonly loadFailed: boolean;
   /** Proxy mode for the URL bar badge; read without opening the vault. */
   readonly proxyMode: ProxyMode | null;
   loadProxyMode: () => Promise<void>;
@@ -31,6 +32,7 @@ export const useNetworkStore = create<NetworkState>()((set) => {
   };
   return {
     settings: null,
+    loadFailed: false,
     proxyMode: null,
     loadProxyMode: async () => {
       const ticket = ++latest;
@@ -41,7 +43,10 @@ export const useNetworkStore = create<NetworkState>()((set) => {
         reportError(err);
       }
     },
-    load: async () => void (await apply(api.readNetworkSettings)),
+    load: async () => {
+      set({ loadFailed: false });
+      if (!(await apply(api.readNetworkSettings))) set({ loadFailed: true });
+    },
     saveProxy: (proxy) => apply(() => api.writeProxySettings(proxy)),
     addCertificate: (host, port) => apply(() => api.addClientCertificate(host, port)),
     removeCertificate: (id) => apply(() => api.removeClientCertificate(id)),

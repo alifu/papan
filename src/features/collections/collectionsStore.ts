@@ -1,9 +1,13 @@
+import type { LoadState } from "../../ui/loadState";
 import { create } from "zustand";
 import type { CollectionTree, RequestKind, TreeChange } from "../../ipc/bindings";
 import { reportError } from "../../ui/toastStore";
 import * as api from "./api";
 
-export type LoadStatus = "idle" | "loading" | "ready";
+/** The collection list as a view sees it: not read yet counts as loading. */
+export const listLoad = (status: LoadStatus): LoadState => (status === "idle" ? "loading" : status);
+
+export type LoadStatus = "idle" | "loading" | "ready" | "failed";
 
 export const expandKey = (collectionId: string, path: string): string => `${collectionId}:${path}`;
 
@@ -81,7 +85,7 @@ export const useCollectionsStore = create<CollectionsState>()((set, get) => {
     load: async () => {
       set({ status: "loading" });
       const trees = await attempt(api.listCollections);
-      set({ trees: trees ?? get().trees, status: "ready" });
+      set({ trees: trees ?? get().trees, status: trees === null ? "failed" : "ready" });
     },
     create: (name) => adopt(() => api.createCollection(name)),
     open: () => adopt(() => api.openCollection()),

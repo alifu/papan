@@ -56,6 +56,14 @@ describe("requestStore", () => {
     expect(useToastStore.getState().toasts).toHaveLength(1);
   });
 
+  it("remembers when a send started, so the elapsed time is real", async () => {
+    vi.mocked(api.sendRequestOutcome).mockReturnValue(new Promise(() => {}));
+    await state().load("t", loc);
+    const before = Date.now();
+    void state().send("t", loc);
+    expect(state().byTab.t.sentAt).toBeGreaterThanOrEqual(before);
+  });
+
   it("sends the draft with a request id, then stores the meta", async () => {
     vi.mocked(api.sendRequestOutcome).mockResolvedValue({ meta, scripts: [], error: null });
     await state().load("t", loc);

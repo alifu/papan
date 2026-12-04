@@ -1,9 +1,17 @@
+import { useState } from "react";
+import { useCollectionsStore } from "../features/collections/collectionsStore";
+import { NameDialog } from "../features/collections/NameDialog";
+import { NoJourney } from "../features/journeys/JourneyStates";
 import { JourneyTab } from "../features/journeys/JourneyTab";
+import { NoMock } from "../features/mocks/MockStates";
 import { MockTab } from "../features/mocks/MockTab";
 import { RequestEditor } from "../features/request/RequestEditor";
+import { NoListener } from "../features/webhooks/WebhookStates";
 import { WebhookTab } from "../features/webhooks/WebhookTab";
 import { Button } from "../ui/Button";
 import { shortcutLabel } from "../ui/platform";
+import { useLayoutStore } from "./layoutStore";
+import { MODULE_META } from "./modules";
 import { DiscardDialog } from "./DiscardDialog";
 import { TAB_PANEL_ID, tabButtonId } from "./TabStrip";
 import { useTabsStore, type Tab } from "./tabsStore";
@@ -14,12 +22,37 @@ function Welcome() {
       <h1>Welcome to Papan</h1>
       <p>Build, send and inspect API requests. Open a tab to get started.</p>
       <ul>
+        <li>{shortcutLabel("1")} to {shortcutLabel("4")} Switch module</li>
         <li>{shortcutLabel("N")} New tab</li>
         <li>{shortcutLabel("W")} Close tab</li>
         <li>{shortcutLabel("B")} Toggle sidebar</li>
         <li>{shortcutLabel("S")} Save request</li>
         <li>{shortcutLabel("Enter")} Send request</li>
       </ul>
+    </div>
+  );
+}
+
+function NoRequest() {
+  const newTab = useTabsStore((s) => s.newTab);
+  const [naming, setNaming] = useState(false);
+  return (
+    <div className="empty-state">
+      <h1>{MODULE_META.requests.emptyText}</h1>
+      <p>Create a request, or import a Postman collection from the sidebar to start from existing ones.</p>
+      <div className="empty-actions">
+        <Button variant="primary" label="New request" onClick={() => void newTab()} />
+        <Button label="New collection" onClick={() => setNaming(true)} />
+      </div>
+      {naming ? (
+        <NameDialog
+          title="New Collection"
+          initialName=""
+          submitLabel="Create"
+          onSubmit={async (name) => (await useCollectionsStore.getState().create(name)) !== null}
+          onClose={() => setNaming(false)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -54,28 +87,26 @@ function renderTab(tab: Tab) {
 export function TabPanel() {
   const tabs = useTabsStore((s) => s.tabs);
   const activeTabId = useTabsStore((s) => s.activeTabId);
-  const newTab = useTabsStore((s) => s.newTab);
+  const module = useLayoutStore((s) => s.activeModule);
   const active = tabs.find((t) => t.id === activeTabId);
 
   if (!active) {
+    const { emptyText } = MODULE_META[module];
     return (
-      <div
-        role="tabpanel"
-        id={TAB_PANEL_ID}
-        aria-label="No open tabs"
-        className="tabpanel"
-      >
-        <p className="empty-text">No open tabs.</p>
-        <Button icon="plus" label="New Tab" onClick={() => void newTab()} />
+      <div role="tabpanel" id={TAB_PANEL_ID} aria-label={emptyText} className="tabpanel">
+        {module === "requests" ? <NoRequest /> : module === "mocks" ? <NoMock /> : module === "webhooks" ? <NoListener /> : <NoJourney />}
       </div>
     );
   }
 
+  // Only the requests module has a tab strip to be labelled by.
+  const inStrip = module === "requests";
   return (
     <div
       role="tabpanel"
       id={TAB_PANEL_ID}
-      aria-labelledby={tabButtonId(active.id)}
+      aria-labelledby={inStrip ? tabButtonId(active.id) : undefined}
+      aria-label={inStrip ? undefined : active.title}
       className="tabpanel"
     >
       {renderTab(active)}

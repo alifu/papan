@@ -92,7 +92,8 @@ describe("CookieManager", () => {
   it("reports a failed load", async () => {
     vi.mocked(api.listCookies).mockRejectedValue({ code: "internal", message: "nope" });
     render(<CookieManager location={location} onClose={vi.fn()} />);
-    expect(await screen.findByText("No cookies.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not read cookies.")).toBeInTheDocument();
+    expect(screen.queryByText("No cookies.")).not.toBeInTheDocument();
     expect(useToastStore.getState().toasts).toHaveLength(1);
   });
 

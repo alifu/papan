@@ -11,7 +11,6 @@ export interface UrlBarProps {
   readonly location: RequestLocation;
   readonly variables: readonly EffectiveVariable[] | undefined;
   readonly sending: boolean;
-  readonly dirty: boolean;
   readonly tlsVerified: boolean;
   /** A custom proxy is configured. */
   readonly proxyActive?: boolean;
@@ -23,7 +22,6 @@ export interface UrlBarProps {
   readonly onUrl: (url: string) => void;
   readonly onSend: () => void;
   readonly onCancel: () => void;
-  readonly onSave: () => void;
 }
 
 export const isCurlText = (text: string): boolean => /^curl\s/i.test(text.trimStart());
@@ -31,7 +29,7 @@ export const isCurlText = (text: string): boolean => /^curl\s/i.test(text.trimSt
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
 export function UrlBar(props: UrlBarProps) {
-  const { method, url, sending, dirty, tlsVerified } = props;
+  const { method, url, sending, tlsVerified } = props;
   const [pastedCurl, setPastedCurl] = useState<string | null>(null);
   const preview = usePreviewTitle(props.location, url);
   const methods = METHODS.includes(method) ? METHODS : [method, ...METHODS];
@@ -44,27 +42,29 @@ export function UrlBar(props: UrlBarProps) {
   };
   return (
     <div className="request-line">
-      {props.hideMethod ? null : (
-        <select aria-label="Method" value={method} onChange={(e) => props.onMethod(e.target.value)}>
-          {methods.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-      )}
-      <div className="url-field" title={preview} onPasteCapture={onPaste}>
-        <CodeEditor
-          singleLine
-          language="text"
-          ariaLabel="URL"
-          value={url}
-          variables={props.variables}
-          onChange={props.onUrl}
-        />
+      <div className="url-box">
+        {props.hideMethod ? null : (
+          <select aria-label="Method" className={`url-method method-${method.toLowerCase()}`} value={method} onChange={(e) => props.onMethod(e.target.value)}>
+            {methods.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="url-field" title={preview} onPasteCapture={onPaste}>
+          <CodeEditor
+            singleLine
+            language="text"
+            ariaLabel="URL"
+            value={url}
+            variables={props.variables}
+            onChange={props.onUrl}
+          />
+        </div>
+        {tlsVerified ? null : <span className="tls-badge" title="Certificate checks are off for this request">TLS not verified</span>}
+        {props.proxyActive ? <span className="proxy-badge" title="Requests go through a custom proxy">Proxy</span> : null}
       </div>
-      {tlsVerified ? null : <span className="tls-badge" title="Certificate checks are off for this request">TLS not verified</span>}
-      {props.proxyActive ? <span className="proxy-badge" title="Requests go through a custom proxy">Proxy</span> : null}
       {pastedCurl !== null ? (
         <ConfirmDialog
           title="Import cURL?"
@@ -78,11 +78,16 @@ export function UrlBar(props: UrlBarProps) {
         />
       ) : null}
       {sending ? (
-        <Button label="Cancel" onClick={props.onCancel} />
+        <>
+          <button type="button" className="btn btn-primary request-send request-busy" aria-disabled="true">
+            <span className="spinner" aria-hidden="true" />
+            <span className="btn-label">Sending</span>
+          </button>
+          <Button className="request-send" label="Cancel" onClick={props.onCancel} />
+        </>
       ) : (
-        <Button label="Send" onClick={props.onSend} />
+        <Button className="request-send" variant="primary" icon="send" label="Send" onClick={props.onSend} />
       )}
-      <Button label="Save" disabled={!dirty} onClick={props.onSave} />
     </div>
   );
 }

@@ -5,7 +5,7 @@
 }
 
 .env-badge {
-  color: var(--color-error-text);
+  color: var(--status-error);
   font-size: var(--font-size-small);
 }
 
@@ -35,7 +35,7 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  color: var(--color-error-text);
+  color: var(--status-error);
 }
 
 .var-table .field-error {
@@ -43,5 +43,5 @@
 }
 
 .has-unresolved {
-  outline: 1px dashed var(--color-error-text);
+  outline: 1px dashed var(--status-error);
 }

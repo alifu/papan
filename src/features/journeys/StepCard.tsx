@@ -1,49 +1,35 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Icon } from "../../ui/icons";
+import { LiveDot } from "../../ui/LiveDot";
+import { MethodBadge } from "../../ui/MethodBadge";
 import { nodeSummary, type StepNode } from "./flowMap";
-import { NODE_LABELS } from "./journeyModel";
+import { nodeTitle } from "./journeyView";
 
-const STATUS_TEXT = {
-  running: "Running",
-  passed: "Passed",
-  failed: "Failed",
-} as const;
-
-/** One node of the canvas: type, title, a one-line summary and the live status. */
+/** One node of the canvas: number, title, what it does and what it did in the run. */
 export function StepCard({ data, selected }: NodeProps<StepNode>) {
-  const { node, status, runs } = data;
-  const classes = [
-    "journey-node",
-    `journey-node-${node.type}`,
-    selected ? "journey-node-selected" : "",
-    status ? `journey-node-${status}` : "",
-  ]
+  const { node, status, runs, number, method, line } = data;
+  const classes = ["journey-node", `journey-node-${node.type}`, selected ? "journey-node-selected" : "", status ? `journey-node-${status}` : ""]
     .filter(Boolean)
     .join(" ");
+  const summary = nodeSummary(node);
   return (
     <div className={classes}>
-      {node.type === "start" ? null : (
-        <Handle type="target" position={Position.Left} />
-      )}
+      {node.type === "start" ? null : <Handle type="target" position={Position.Left} />}
       <div className="journey-node-head">
-        <span className="journey-node-type">{NODE_LABELS[node.type]}</span>
-        {status ? (
-          <span
-            className={`journey-node-status journey-node-status-${status}`}
-            role="img"
-            aria-label={STATUS_TEXT[status]}
-          />
-        ) : null}
+        {number === null ? null : <span className="journey-node-number">{number}</span>}
+        {method ? <MethodBadge method={method} /> : null}
+        <span className="journey-node-title">{nodeTitle(node)}</span>
         {runs > 1 ? <span className="journey-node-runs">×{runs}</span> : null}
+        {status === "running" ? <LiveDot label="Running" /> : null}
+        {status === "passed" || status === "failed" ? (
+          <span className={`journey-mark journey-mark-${status}`} role="img" aria-label={status === "passed" ? "Passed" : "Failed"}>
+            <Icon name={status === "passed" ? "check" : "close"} />
+          </span>
+        ) : null}
       </div>
-      <div className="journey-node-title">
-        {node.label || nodeSummary(node)}
-      </div>
-      {node.label ? (
-        <div className="journey-node-sub">{nodeSummary(node)}</div>
-      ) : null}
-      {node.type === "end" ? null : (
-        <Handle type="source" position={Position.Right} />
-      )}
+      {line ? <div className={`journey-node-line journey-line-${status ?? "idle"}`}>{line}</div> : null}
+      {summary ? <div className="journey-node-sub">{summary}</div> : null}
+      {node.type === "end" ? null : <Handle type="source" position={Position.Right} />}
     </div>
   );
 }

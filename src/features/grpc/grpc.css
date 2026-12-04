@@ -9,7 +9,7 @@
 }
 
 .grpc-hint {
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -28,17 +28,17 @@
 }
 
 .grpc-tone-muted {
-  color: var(--color-text-muted);
+  color: var(--text-secondary);
 }
 
 .grpc-tone-error {
-  color: var(--color-error, #c0392b);
+  color: var(--status-error);
 }
 
 .grpc-metadata {
   margin: 0;
   overflow: auto;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
 }
 
 .grpc-metadata-row {

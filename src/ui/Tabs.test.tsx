@@ -23,7 +23,7 @@ describe("Tabs", () => {
   it("exposes tablist, tab and tabpanel roles with the selected tab", () => {
     render(<Harness />);
     expect(screen.getByRole("tablist", { name: "Request" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Params (2)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Params 2" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toHaveTextContent("content a");
   });
 
@@ -35,11 +35,11 @@ describe("Tabs", () => {
 
   it("moves with arrow keys, wrapping, and Home/End", async () => {
     render(<Harness />);
-    screen.getByRole("tab", { name: "Params (2)" }).focus();
+    screen.getByRole("tab", { name: "Params 2" }).focus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByRole("tab", { name: "Body" })).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Params (2)" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Params 2" })).toHaveFocus();
     await userEvent.keyboard("{End}");
     expect(screen.getByRole("tabpanel")).toHaveTextContent("content c");
     await userEvent.keyboard("{Home}");

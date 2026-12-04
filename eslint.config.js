@@ -15,6 +15,7 @@ export default tseslint.config(
       'coverage',
       'playwright-report',
       'test-results',
+      'test-results-qa',
       'src/ipc/bindings.ts',
       'graphify-out',
     ],

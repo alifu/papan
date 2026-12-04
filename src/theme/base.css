@@ -14,9 +14,9 @@ body,
 }
 
 body {
-  background: var(--color-app-bg);
-  color: var(--color-text);
-  font-family: var(--font-family);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
   font-size: var(--font-size);
   line-height: var(--line-height);
 }
@@ -27,6 +27,52 @@ button {
 }
 
 :focus-visible {
-  outline: 1px dotted var(--color-focus);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Rows and tabs sit flush in scrolling or clipping containers, so their ring is drawn inside. */
+:is(.tree-row, .capture-row, .history-item, .scratch-open, .tree-group h3 button, .statusbar-item, [role="tab"]):focus-visible {
   outline-offset: -2px;
+}
+
+button,
+select,
+summary,
+input[type="checkbox"],
+input[type="radio"],
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="menuitemradio"],
+[role="treeitem"] {
+  cursor: pointer;
+}
+
+:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* Low specificity, so any component rule wins. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  min-height: 28px;
+  padding: 0 8px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font: inherit;
+}
+
+:where(textarea) {
+  padding: 6px 8px;
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent-default);
+}
+
+::placeholder {
+  color: var(--text-muted);
 }

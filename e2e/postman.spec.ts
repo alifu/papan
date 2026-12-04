@@ -5,7 +5,7 @@ const calls = (page: Page, cmd: string) =>
   page.evaluate((c) => window.__postmanCalls.filter((x) => x.cmd === c).map((x) => x.args), cmd);
 
 async function openFileMenu(page: Page, item: string) {
-  await page.getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: "More" }).click();
   await page.getByRole("menuitem", { name: item }).click();
 }
 
@@ -82,7 +82,7 @@ test.describe("postman", () => {
     ]);
   });
 
-  test("export from the File menu; cancelling the folder dialog keeps the dialog open", async ({ page }) => {
+  test("export from the More menu; cancelling the folder dialog keeps the dialog open", async ({ page }) => {
     await openFileMenu(page, "Export to Postman…");
     const dialog = page.getByRole("dialog", { name: "Export to Postman" });
     await page.evaluate(() => window.__postmanCancelNext());

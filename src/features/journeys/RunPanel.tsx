@@ -19,9 +19,9 @@ export function RunPanel({ run, node }: RunPanelProps) {
     <section className="journey-run" aria-label="Run result">
       <p className="journey-run-line" role="status">
         {run.running
-          ? `Running… ${run.steps} steps`
+          ? "Running…"
           : run.finished
-            ? `${FINISHED_TEXT[run.finished]} (${run.steps} steps)${run.message ? `: ${run.message}` : ""}`
+            ? `${FINISHED_TEXT[run.finished]}${run.message ? `: ${run.message}` : ""}`
             : "Not run yet."}
       </p>
       {node && result ? (

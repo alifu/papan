@@ -9,31 +9,20 @@ import { isDirty, useRequestStore } from "../features/request/requestStore";
 import { useGrpcStore } from "../features/grpc/grpcStore";
 import { useWsStore } from "../features/ws/wsStore";
 import { useScratchStore } from "../features/scratch/scratchStore";
+import { useLayoutStore, type Module } from "./layoutStore";
+import { WELCOME_TAB, moduleOf, tabForModule, type LastTabs, type Tab } from "./tabModel";
+import { loadTabs, saveTabs } from "./tabsPersistence";
 
-export type TabKind = "welcome" | "request" | "webhook" | "mock" | "journey";
-export interface Tab {
-  readonly id: string;
-  readonly kind: TabKind;
-  readonly title: string;
-  readonly location?: RequestLocation;
-  /** Set on `webhook` tabs: the listener the tab shows. */
-  readonly webhookId?: string;
-  /** Set on `mock` tabs: the mock file the tab designs. */
-  readonly mock?: { readonly collectionId: string; readonly file: string };
-  /** Set on `journey` tabs: the journey file the tab edits. */
-  readonly journey?: { readonly collectionId: string; readonly file: string };
-}
-
-export const WELCOME_TAB: Tab = {
-  id: "welcome",
-  kind: "welcome",
-  title: "Welcome",
-};
+export { WELCOME_TAB, moduleOf, type Tab, type TabKind } from "./tabModel";
 
 export interface TabsState {
   readonly tabs: readonly Tab[];
   readonly activeTabId: string | null;
   readonly nextTabNumber: number;
+  /** The tab last shown in each module. */
+  readonly lastTabs: LastTabs;
+  /** Switches the main area and sidebar to `module`. */
+  showModule: (module: Module) => void;
   /** Creates a scratch request and opens it in a tab. */
   newTab: () => Promise<void>;
   /** Focuses the tab for `location` or adds one. Returns its id. */
@@ -72,6 +61,7 @@ export interface TabsState {
   activateTab: (id: string) => void;
 }
 
+/** The active tab after a removal: unchanged, else a neighbour from the same module, else none. */
 function activeAfterRemoval(
   before: readonly Tab[],
   after: readonly Tab[],
@@ -79,16 +69,33 @@ function activeAfterRemoval(
 ): string | null {
   if (activeTabId !== null && after.some((t) => t.id === activeTabId))
     return activeTabId;
-  const index = before.findIndex((t) => t.id === activeTabId);
-  const neighbour = after[Math.max(index, 0)] ?? after[after.length - 1];
-  return neighbour?.id ?? null;
+  const active = before.find((t) => t.id === activeTabId);
+  if (!active) return null;
+  const inModule = (t: Tab) => moduleOf(t) === moduleOf(active);
+  const index = before.filter(inModule).indexOf(active);
+  const remaining = after.filter(inModule);
+  return (remaining[index] ?? remaining[remaining.length - 1])?.id ?? null;
+}
+
+function initialTabs() {
+  return (
+    loadTabs(useLayoutStore.getState().activeModule) ?? {
+      tabs: [WELCOME_TAB] as readonly Tab[],
+      activeTabId: tabForModule([WELCOME_TAB], {}, useLayoutStore.getState().activeModule),
+      nextTabNumber: 1,
+      lastTabs: {} as LastTabs,
+    }
+  );
 }
 
 export const useTabsStore = create<TabsState>()((set, get) => ({
-  tabs: [WELCOME_TAB],
-  activeTabId: WELCOME_TAB.id,
-  nextTabNumber: 1,
+  ...initialTabs(),
   pendingCloseId: null,
+  showModule: (module) => {
+    const { tabs, lastTabs } = get();
+    useLayoutStore.getState().setActiveModule(module);
+    set({ activeTabId: tabForModule(tabs, lastTabs, module) });
+  },
   newTab: async () => {
     await useScratchStore.getState().create();
   },
@@ -264,3 +271,22 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     if (get().tabs.some((t) => t.id === id)) set({ activeTabId: id });
   },
 }));
+
+// The module follows the active tab, and the open tabs are saved for the next session.
+useTabsStore.subscribe((state, previous) => {
+  const { tabs, activeTabId, lastTabs, nextTabNumber } = state;
+  if (activeTabId !== previous.activeTabId) {
+    const active = tabs.find((t) => t.id === activeTabId);
+    if (active) {
+      const module = moduleOf(active);
+      if (useLayoutStore.getState().activeModule !== module) useLayoutStore.getState().setActiveModule(module);
+      if (lastTabs[module] !== active.id) {
+        useTabsStore.setState({ lastTabs: { ...lastTabs, [module]: active.id } });
+        return;
+      }
+    }
+  }
+  if (tabs !== previous.tabs || lastTabs !== previous.lastTabs || nextTabNumber !== previous.nextTabNumber) {
+    saveTabs(state);
+  }
+});

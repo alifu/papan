@@ -1,3 +1,4 @@
+import { ListState } from "../../ui/ListState";
 import { useEffect } from "react";
 import { Dialog } from "../../ui/Dialog";
 import { CertificateList } from "./CertificateList";
@@ -12,6 +13,7 @@ export interface NetworkDialogProps {
 /** Edit › Network settings…: proxy and client certificates, both machine-local. */
 export function NetworkDialog({ onClose }: NetworkDialogProps) {
   const settings = useNetworkStore((s) => s.settings);
+  const loadFailed = useNetworkStore((s) => s.loadFailed);
   const { load, saveProxy, addCertificate, removeCertificate } = useNetworkStore.getState();
   useEffect(() => {
     void load();
@@ -30,7 +32,7 @@ export function NetworkDialog({ onClose }: NetworkDialogProps) {
           <CertificateList certificates={settings.certificates} onAdd={addCertificate} onRemove={removeCertificate} />
         </>
       ) : (
-        <p className="hint">Loading...</p>
+        <ListState load={loadFailed ? "failed" : "loading"} count={0} what="network settings" empty={null} onRetry={() => void load()} />
       )}
     </Dialog>
   );

@@ -126,6 +126,7 @@ export async function mockTauri(page: Page): Promise<void> {
       body: { type: "none" },
       auth: { type: "none" },
       settings: { follow_redirects: true, timeout_ms: 30000, verify_tls: true },
+      scripts: { enabled: true, pre_request: "", post_response: "" },
     });
     interface Sent { id: string; sent_at_ms: number; name: string; method: string; url: string; status: number | null; error_code: string | null; content: FakeContent }
     let history: Sent[] = [];

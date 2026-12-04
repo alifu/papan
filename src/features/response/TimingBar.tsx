@@ -4,10 +4,10 @@ export const TIMING_NOTE =
   "Diagnostic only: sends running at once on the same client can pick up each other's timings. With a proxy, DNS is the proxy's lookup.";
 
 const PHASES = [
-  { key: "dns_ms", label: "DNS", color: "var(--timing-dns)" },
-  { key: "connect_ms", label: "Connect + TLS", color: "var(--timing-connect)" },
-  { key: "wait_ms", label: "Waiting", color: "var(--timing-wait)" },
-  { key: "download_ms", label: "Download", color: "var(--timing-download)" },
+  { key: "dns_ms", label: "DNS", color: "var(--status-info)" },
+  { key: "connect_ms", label: "Connect + TLS", color: "var(--method-patch)" },
+  { key: "wait_ms", label: "Waiting", color: "var(--method-post)" },
+  { key: "download_ms", label: "Download", color: "var(--status-success)" },
 ] as const;
 
 export function TimingBar({ timing }: { timing: Timing }) {

@@ -24,16 +24,14 @@ const tab = (over: Partial<WsTab>): WsTab => ({
   restored: false,
   ...over,
 });
-const setup = (over: { dirty?: boolean; onSave?: () => void } = {}) =>
+const setup = () =>
   render(
     <ConnectBar
       tabId="t"
       location={loc}
       content={content}
       variables={[]}
-      dirty={over.dirty ?? false}
       onUrl={vi.fn()}
-      onSave={over.onSave ?? vi.fn()}
     />,
   );
 
@@ -74,12 +72,5 @@ describe("ConnectBar", () => {
     setup();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(disconnect).toHaveBeenCalledWith("t");
-  });
-
-  it("saves only when dirty", async () => {
-    const onSave = vi.fn();
-    setup({ dirty: true, onSave });
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalled();
   });
 });

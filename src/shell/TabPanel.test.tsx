@@ -32,7 +32,7 @@ describe("TabPanel", () => {
     expect(
       screen.getByRole("heading", { name: "Welcome to Papan" }),
     ).toBeVisible();
-    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
   });
 
   it("renders the request editor for a request tab", async () => {
@@ -47,12 +47,13 @@ describe("TabPanel", () => {
     );
   });
 
-  it("shows an empty state with a New Tab button when no tabs are open", async () => {
+  it("shows an empty state with a way to start when no tabs are open", async () => {
     useTabsStore.getState().closeTab("welcome");
     render(<TabPanel />);
-    expect(screen.getByText("No open tabs.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "No request open" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "New collection" })).toBeVisible();
 
-    await userEvent.click(screen.getByRole("button", { name: "New Tab" }));
+    await userEvent.click(screen.getByRole("button", { name: "New request" }));
     await vi.waitFor(() =>
       expect(useTabsStore.getState().tabs).toHaveLength(1),
     );

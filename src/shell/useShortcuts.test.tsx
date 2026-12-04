@@ -39,6 +39,19 @@ describe("useShortcuts", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    ["1", "requests"],
+    ["2", "mocks"],
+    ["3", "journeys"],
+    ["4", "webhooks"],
+  ])("Mod+%s shows the %s module", (key, module) => {
+    vi.stubGlobal("navigator", { platform: "Win32" });
+    useLayoutStore.setState({ activeModule: "mocks" });
+    render(<Harness />);
+    expect(press({ key, ctrlKey: true })).toBe(true);
+    expect(useLayoutStore.getState().activeModule).toBe(module);
+  });
+
   describe.each([
     ["Mac", "MacIntel", { metaKey: true }, { ctrlKey: true }],
     ["non-Mac", "Win32", { ctrlKey: true }, { metaKey: true }],

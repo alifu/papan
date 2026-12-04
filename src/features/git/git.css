@@ -1,0 +1,71 @@
+.git-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.git-bar label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.dialog-body section ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog-body section h2 {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.dialog-body .git-file {
+  padding: 4px 6px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.dialog-body .git-file:hover {
+  background: var(--bg-hover);
+}
+
+.dialog-body > label:has(textarea) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.git-diff {
+  max-height: 200px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  background: var(--bg-input);
+  border-radius: 8px;
+}
+
+.git-diff-add {
+  color: var(--status-success);
+}
+
+.git-diff-del {
+  color: var(--status-error);
+}
+
+.git-diff-meta,
+.git-diff-hunk {
+  color: var(--text-secondary);
+}

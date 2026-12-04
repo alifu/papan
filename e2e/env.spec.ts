@@ -17,7 +17,7 @@ test.describe("environments", () => {
 
   test("creates an environment, selects it and sends with its variable", async ({ page }) => {
     await openHealth(page);
-    await page.getByRole("button", { name: "Variables…" }).click();
+    await page.getByRole("button", { name: "Environments" }).click();
     const dialog = page.getByRole("dialog", { name: "Variables" });
     await dialog.getByRole("button", { name: "New environment" }).click();
     await page.getByRole("dialog", { name: "New Environment" }).getByLabel("Name").fill("QA");
@@ -28,7 +28,7 @@ test.describe("environments", () => {
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
-    await page.getByLabel("Environment").selectOption({ label: "QA" });
+    await page.getByRole("combobox", { name: "Environment" }).selectOption({ label: "QA" });
     await page.getByLabel("URL").fill("http://localhost/{{path}}");
     await page.getByLabel("URL").focus();
     await page.keyboard.press("ControlOrMeta+Enter");
@@ -40,7 +40,7 @@ test.describe("environments", () => {
     await page.getByLabel("URL").fill("http://localhost/{{path}}");
     await expect(page.locator(".var-ok")).toHaveText("{{path}}");
 
-    await page.getByLabel("Environment").selectOption({ label: "No environment" });
+    await page.getByRole("combobox", { name: "Environment" }).selectOption({ label: "No environment" });
     await expect(page.locator(".var-missing")).toHaveText("{{path}}");
 
     await page.getByRole("button", { name: "Send" }).click();
@@ -49,7 +49,7 @@ test.describe("environments", () => {
 
   test("keeps secret values write-only", async ({ page }) => {
     await openHealth(page);
-    await page.getByRole("button", { name: "Variables…" }).click();
+    await page.getByRole("button", { name: "Environments" }).click();
     const dialog = page.getByRole("dialog", { name: "Variables" });
     await dialog.getByRole("button", { name: "Dev", exact: true }).click();
     await expect(dialog.getByLabel("Variable name 1")).toHaveValue("api_token");
@@ -58,7 +58,7 @@ test.describe("environments", () => {
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
-    await page.getByRole("button", { name: "Variables…" }).click();
+    await page.getByRole("button", { name: "Environments" }).click();
     await page.getByRole("dialog", { name: "Variables" }).getByRole("button", { name: "Dev", exact: true }).click();
     const secret = page.getByLabel("Secret value 1");
     await expect(secret).toHaveValue("");
@@ -69,7 +69,7 @@ test.describe("environments", () => {
   test("disables the switcher for scratch tabs and Mod+Enter still sends from the body editor", async ({ page }) => {
     await page.getByRole("button", { name: "Scratch" }).click();
     await page.getByRole("button", { name: /Quick check/ }).click();
-    await expect(page.getByLabel("Environment")).toBeDisabled();
+    await expect(page.getByRole("combobox", { name: "Environment" })).toBeDisabled();
 
     await page.getByLabel("URL").fill("http://localhost/json");
     await page.getByRole("tab", { name: "Body" }).click();

@@ -34,13 +34,13 @@ describe("RunPanel", () => {
     render(
       <RunPanel run={{ ...EMPTY_RUN, running: true, steps: 2 }} node={null} />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("Running… 2 steps");
+    expect(screen.getByRole("status")).toHaveTextContent(/^Running…$/);
   });
 
   it("shows the outcome and the selected node's response, variables and console", () => {
     render(<RunPanel run={done} node={node} />);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Run failed (3 steps): n2 failed",
+      "Run failed: n2 failed",
     );
     expect(screen.getByText("500")).toBeVisible();
     expect(screen.getByLabelText("Response body")).toHaveTextContent("boom");
