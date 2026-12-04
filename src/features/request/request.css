@@ -102,6 +102,10 @@
   min-width: 100px;
 }
 
+.request-line .request-busy {
+  cursor: progress;
+}
+
 .tls-badge,
 .proxy-badge {
   padding-right: 10px;

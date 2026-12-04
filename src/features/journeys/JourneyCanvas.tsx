@@ -10,6 +10,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import type { TreeNode } from "../../ipc/bindings";
+import { motionAllowed } from "../../ui/motion";
 import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useRef, type DragEvent } from "react";
 import {
@@ -32,7 +33,9 @@ import { StepCard } from "./StepCard";
 
 const NODE_TYPES: NodeTypes = { step: StepCard };
 const SNAP: [number, number] = [20, 20];
-const FIT = { padding: 0.2, duration: 200, maxZoom: 1 };
+const FIT = { padding: 0.2, maxZoom: 1 };
+const FIT_MS = 200;
+const fitOptions = () => ({ ...FIT, duration: motionAllowed() ? FIT_MS : 0 });
 const DELETE_KEYS = ["Backspace", "Delete"];
 
 export interface JourneyCanvasProps {
@@ -69,7 +72,7 @@ function Canvas({
   const count = journey.nodes?.length ?? 0;
   const shown = useRef(count);
   useEffect(() => {
-    if (count > shown.current) void flow.fitView(FIT);
+    if (count > shown.current) void flow.fitView(fitOptions());
     shown.current = count;
   }, [count, flow]);
 
@@ -132,7 +135,7 @@ function Canvas({
       snapToGrid
       snapGrid={SNAP}
       fitView
-      fitViewOptions={FIT}
+      fitViewOptions={fitOptions()}
       proOptions={{ hideAttribution: true }}
     >
       <Background />

@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { Icon, type IconName } from "../ui/icons";
 import { shortcutLabel } from "../ui/platform";
 import { useDialogsStore } from "./dialogsStore";
@@ -50,6 +50,7 @@ export function Rail() {
 
   return (
     <nav aria-label="Modules" className="rail" onKeyDown={moveFocus}>
+      <span className="rail-indicator" aria-hidden="true" style={{ "--rail-index": MODULES.indexOf(activeModule) } as CSSProperties} />
       {MODULES.map((module, index) => (
         <RailButton
           key={module}

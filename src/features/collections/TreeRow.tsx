@@ -24,8 +24,8 @@ function RowLead({ row }: { readonly row: TreeRowModel }) {
   if (row.kind !== "request")
     return (
       <>
-        <span className="tree-chevron">
-          {row.expanded === undefined ? null : <Icon name={row.expanded ? "chevron-down" : "chevron-right"} />}
+        <span className={row.expanded ? "tree-chevron chevron chevron-open" : "tree-chevron chevron"}>
+          {row.expanded === undefined ? null : <Icon name="chevron-right" />}
         </span>
         <Icon name={row.expanded ? "folder-open" : "folder"} />
       </>

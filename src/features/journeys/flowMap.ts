@@ -95,7 +95,7 @@ export function toFlow(
     source: e.from,
     target: e.to,
     label: edgeLabel(e),
-    className: run.status[e.to] === "running" ? "journey-edge-active" : undefined,
+    className: run.running && run.status[e.to] === "running" ? "journey-edge-active" : undefined,
     selected: picked?.kind === "edge" && picked.id === e.id,
   }));
   return { nodes, edges };

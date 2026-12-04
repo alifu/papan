@@ -5,6 +5,7 @@ import { useDialogsStore } from "../../shell/dialogsStore";
 import { Button } from "../../ui/Button";
 import { LiveDot } from "../../ui/LiveDot";
 import { StatusPill } from "../../ui/StatusPill";
+import { useNow } from "../../ui/useNow";
 
 /** A skeleton that flashes for a quick answer reads as noise, so it waits. */
 export const SKELETON_AFTER_MS = 300;
@@ -23,7 +24,14 @@ export function ResponseEmpty() {
   );
 }
 
-export function ResponseSending() {
+const ELAPSED_TICK_MS = 100;
+
+function Elapsed({ since }: { readonly since: number }) {
+  const now = useNow(ELAPSED_TICK_MS);
+  return <span className="response-elapsed">{`${(Math.max(0, now - since) / 1000).toFixed(1)} s`}</span>;
+}
+
+export function ResponseSending({ since }: { readonly since?: number | null }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SKELETON_AFTER_MS);
@@ -36,6 +44,7 @@ export function ResponseSending() {
           <LiveDot />
           Sending request…
         </span>
+        {since ? <Elapsed since={since} /> : null}
       </div>
       {slow ? (
         <div className="response-skeleton" aria-hidden="true">

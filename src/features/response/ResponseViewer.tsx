@@ -17,6 +17,8 @@ export interface ResponseViewerProps {
   readonly response: ResponseMeta | null;
   readonly error: AppError | null;
   readonly sending: boolean;
+  /** When the send in flight started. */
+  readonly sentAt?: number | null;
   /** Script reports of the last send, pre-request first; empty when no script ran. */
   readonly scripts?: readonly ScriptReport[];
   /** Receives a post-response script line ("Save to variable…"); omit to hide the action. */
@@ -155,11 +157,18 @@ function cookieDetail(c: ResponseMeta["cookies"][number]): string {
   return [c.value, ...attrs].join("; ");
 }
 
-export function ResponseViewer({ response, error, sending, scripts = [], onInsertScriptLine, onRetry }: ResponseViewerProps) {
+export function ResponseViewer({ response, error, sending, sentAt, scripts = [], onInsertScriptLine, onRetry }: ResponseViewerProps) {
+  // True once a send seen here has been answered, so only that answer fades in.
+  const [wasSending, setWasSending] = useState(sending);
+  const [arrived, setArrived] = useState(false);
+  if (wasSending !== sending) {
+    setWasSending(sending);
+    setArrived(!sending);
+  }
   let content;
   const scriptError = firstScriptError(scripts);
   const banner = scriptError ? <ScriptErrorBanner error={scriptError} /> : null;
-  if (sending) content = <ResponseSending />;
+  if (sending) content = <ResponseSending since={sentAt} />;
   else if (error) {
     const failure = <ResponseError error={error} onRetry={onRetry} />;
     // A failed send keeps the report of the pre-request chain that ran before it.
@@ -179,5 +188,5 @@ export function ResponseViewer({ response, error, sending, scripts = [], onInser
       </>
     );
   } else content = <ResponseEmpty />;
-  return <section className="response-viewer" aria-label="Response">{content}</section>;
+  return <section className={arrived ? "response-viewer response-arrived" : "response-viewer"} aria-label="Response">{content}</section>;
 }

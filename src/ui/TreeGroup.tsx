@@ -18,7 +18,9 @@ export function TreeGroup({ label, icon, count, open, onToggle, children }: Tree
     <section className="tree-group">
       <h3>
         <button type="button" aria-expanded={open} onClick={onToggle}>
-          <Icon name={open ? "chevron-down" : "chevron-right"} />
+          <span className={open ? "chevron chevron-open" : "chevron"}>
+            <Icon name="chevron-right" />
+          </span>
           {icon ? <Icon name={icon} /> : null}
           <span id={labelId} className="tree-group-label">{label}</span>
           {count === undefined ? null : <span className="tree-group-count">{count}</span>}

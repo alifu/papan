@@ -267,6 +267,7 @@
 }
 
 .tabs-list {
+  position: relative;
   display: flex;
   flex: none;
   gap: 4px;
@@ -283,7 +284,6 @@
   background: transparent;
   color: var(--text-muted);
   border: 0;
-  border-bottom: 2px solid transparent;
   font-size: 12.5px;
   white-space: nowrap;
 }
@@ -294,8 +294,16 @@
 
 .tabs-tab[aria-selected="true"] {
   color: var(--text-primary);
-  border-bottom-color: var(--accent-default);
   font-weight: 500;
+}
+
+.tabs-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--accent-default);
 }
 
 .tabs-count {
@@ -381,11 +389,11 @@
 }
 
 .toggle[aria-checked="true"] .toggle-knob {
-  left: 14px;
+  transform: translateX(12px);
   background: var(--toggle-knob-on);
 }
 
-/* The halo is a static ring; it pulses when motion lands. */
+/* The halo rests as a static ring; the pulse is in theme/motion.css. */
 .live-dot {
   display: inline-block;
   flex: none;
@@ -513,4 +521,22 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+.chevron {
+  display: flex;
+}
+
+.chevron-open {
+  transform: rotate(90deg);
+}
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
 }

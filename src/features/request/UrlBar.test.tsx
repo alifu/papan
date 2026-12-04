@@ -25,6 +25,18 @@ const base = {
 beforeEach(() => vi.resetAllMocks());
 
 describe("UrlBar", () => {
+  it("shows a spinner on the send button while sending, with Cancel beside it", async () => {
+    const { container } = render(<UrlBar {...base} sending />);
+    const sendingButton = screen.getByRole("button", { name: "Sending" });
+    expect(sendingButton).toHaveAttribute("aria-disabled", "true");
+    expect(container.querySelector(".spinner")).not.toBeNull();
+    await userEvent.click(sendingButton);
+    expect(base.onSend).not.toHaveBeenCalled();
+    expect(base.onCancel).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(base.onCancel).toHaveBeenCalled();
+  });
+
   it("shows the resolved URL as a tooltip once the debounce passes", async () => {
     vi.mocked(envApi.previewTemplate).mockResolvedValue({ text: "https://h/x", unresolved: [] });
     render(<UrlBar {...base} />);

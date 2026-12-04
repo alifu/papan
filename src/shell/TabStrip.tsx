@@ -71,6 +71,9 @@ export function TabStrip() {
         })}
       </div>
       <Button icon="plus" aria-label="New tab" onClick={() => void newTab()} />
+      <div className={byTab[activeTabId ?? ""]?.sending ? "request-progress request-progress-on" : "request-progress"} aria-hidden="true">
+        <span className="request-progress-bar" />
+      </div>
     </div>
   );
 }

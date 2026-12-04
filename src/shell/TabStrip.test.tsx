@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchLocation } from "../features/locations";
+import { useRequestStore } from "../features/request/requestStore";
 import { TabStrip } from "./TabStrip";
 import { useTabsStore } from "./tabsStore";
 
@@ -31,6 +32,18 @@ describe("TabStrip", () => {
       "aria-selected",
       "true",
     );
+  });
+
+  it("runs a bar under the tabs only while the open request is in flight", () => {
+    openUntitled();
+    const id = useTabsStore.getState().activeTabId!;
+    useRequestStore.setState({ byTab: {} });
+    const { container } = render(<TabStrip />);
+    const bar = () => container.querySelector(".request-progress")!;
+    expect(bar()).not.toHaveClass("request-progress-on");
+    act(() => useRequestStore.setState({ byTab: { [id]: { sending: true } as never } }));
+    expect(bar()).toHaveClass("request-progress-on");
+    useRequestStore.setState({ byTab: {} });
   });
 
   it("activates on click", async () => {

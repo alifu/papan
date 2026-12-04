@@ -78,7 +78,13 @@ export function UrlBar(props: UrlBarProps) {
         />
       ) : null}
       {sending ? (
-        <Button className="request-send" label="Cancel" onClick={props.onCancel} />
+        <>
+          <button type="button" className="btn btn-primary request-send request-busy" aria-disabled="true">
+            <span className="spinner" aria-hidden="true" />
+            <span className="btn-label">Sending</span>
+          </button>
+          <Button className="request-send" label="Cancel" onClick={props.onCancel} />
+        </>
       ) : (
         <Button className="request-send" variant="primary" icon="send" label="Send" onClick={props.onSend} />
       )}

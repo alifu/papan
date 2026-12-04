@@ -291,7 +291,7 @@ export function RequestEditor({ tabId, location }: RequestEditorProps) {
       ) : isWs ? (
         <WsPanel tabId={tabId} location={location} content={content} variables={variables} onChange={(update) => edit(tabId, update)} />
       ) : (
-        <ResponseViewer response={tab.response} error={tab.error} sending={tab.sending} scripts={tab.scripts} onInsertScriptLine={insertPostResponseLine} onRetry={sendRequest} />
+        <ResponseViewer response={tab.response} error={tab.error} sending={tab.sending} sentAt={tab.sentAt} scripts={tab.scripts} onInsertScriptLine={insertPostResponseLine} onRetry={sendRequest} />
       )
         }
       />

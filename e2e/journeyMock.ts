@@ -52,7 +52,11 @@ export async function installJourneyFake(page: Page): Promise<void> {
           emit({ kind: "node_started", node_id: node.id, steps });
           if (script?.node === node.id && script.mode === "hold") {
             return new Promise((resolve) => {
-              w.__journeyRelease = () => resolve(end("cancelled", steps));
+              w.__journeyRelease = () => {
+                // Like the runner, report the stopped step before the run.
+                emit({ kind: "node_finished", node_id: node.id, status: "passed", message: "", response: null, vars: [], steps });
+                resolve(end("cancelled", steps));
+              };
             });
           }
           const response = node.type === "request" ? { status: 500, headers: [], body_preview: '{"error":"stock"}', body_truncated: false } : null;

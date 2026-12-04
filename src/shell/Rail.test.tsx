@@ -23,6 +23,14 @@ describe("Rail", () => {
     vi.unstubAllGlobals();
   });
 
+  it("slides one indicator to the active module", async () => {
+    const { container } = render(<Rail />);
+    const indicator = container.querySelector<HTMLElement>(".rail-indicator")!;
+    expect(indicator.style.getPropertyValue("--rail-index")).toBe("0");
+    await userEvent.click(button("Mocks"));
+    expect(indicator.style.getPropertyValue("--rail-index")).toBe("1");
+  });
+
   it("marks the active module and switches on click", async () => {
     render(<Rail />);
     expect(button("Requests")).toHaveAttribute("aria-current", "page");

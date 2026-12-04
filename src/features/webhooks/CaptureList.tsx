@@ -44,7 +44,7 @@ export function CaptureList({ captures, selectedId, fresh, unmatched, emptyText,
       <ul className="capture-list" aria-label="Captured requests">
         {shown.map((c) => (
           <li key={c.id}>
-            <button type="button" className="capture-row" aria-current={c.id === selectedId} onClick={() => onSelect(c.id)}>
+            <button type="button" className={fresh.includes(c.id) ? "capture-row row-new" : "capture-row"} aria-current={c.id === selectedId} onClick={() => onSelect(c.id)}>
               <span className="capture-top">
                 <MethodBadge method={c.method} />
                 <span className="capture-path">{c.path}</span>

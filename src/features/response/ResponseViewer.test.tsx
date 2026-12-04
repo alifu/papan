@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResponseMeta, ScriptReport } from "../../ipc/bindings";
 import { useDialogsStore } from "../../shell/dialogsStore";
 import * as api from "./api";
@@ -193,5 +193,27 @@ describe("ResponseViewer", () => {
       expect(screen.getByRole("tab", { name: "Console" })).toBeInTheDocument();
       expect(screen.queryByText(/Send a request/)).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("ResponseViewer motion", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("counts the real time since the send started", () => {
+    vi.useFakeTimers({ now: 5_000 });
+    render(<ResponseViewer response={null} error={null} sending sentAt={3_800} />);
+    expect(screen.getByText("1.2 s")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByText("2.2 s")).toBeInTheDocument();
+  });
+
+  it("fades the body in only when it answers a send", () => {
+    const failure = { code: "network", message: "No route" } as const;
+    const { rerender } = render(<ResponseViewer response={null} error={failure} sending={false} />);
+    const viewer = () => screen.getByRole("region", { name: "Response" });
+    expect(viewer()).not.toHaveClass("response-arrived");
+    rerender(<ResponseViewer response={null} error={null} sending />);
+    rerender(<ResponseViewer response={null} error={failure} sending={false} />);
+    expect(viewer()).toHaveClass("response-arrived");
   });
 });

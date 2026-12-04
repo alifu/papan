@@ -21,7 +21,7 @@ function ListenerCard({ listener, active }: { readonly listener: WebhookListener
   return (
     <li className={active ? "listener-card listener-card-active" : "listener-card"}>
       <span className="listener-dot">
-        <LiveDot label={running ? "Running" : "Stopped"} live={running} />
+        <LiveDot label={running ? "Running" : "Stopped"} live={running} beat={captured} />
       </span>
       <button
         type="button"

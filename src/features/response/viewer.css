@@ -136,8 +136,14 @@ button.response-stat:hover {
 }
 
 .response-sending .live-dot {
+  --pulse-color: var(--accent-default);
   background: var(--accent-default);
   box-shadow: none;
+}
+
+.response-elapsed {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
 }
 
 .response-skeleton {

@@ -3,6 +3,7 @@ import { LiveDot } from "../../ui/LiveDot";
 import { MethodBadge } from "../../ui/MethodBadge";
 import { statusTone } from "../../ui/statusTone";
 import { relativeTime } from "../history/relativeTime";
+import { useArrivedSinceMount } from "../../ui/useArrived";
 import { useNow } from "../../ui/useNow";
 
 export const LIVE_ROWS = 3;
@@ -19,12 +20,13 @@ export interface LiveLogProps {
 /** The newest hits, under the editor. */
 export function LiveLog({ entries, running, onOpen }: LiveLogProps) {
   const now = useNow(CLOCK_MS);
+  const arrived = useArrivedSinceMount();
   const newest = entries.slice(-LIVE_ROWS).reverse();
   return (
     <section className="mock-live" aria-label="Live log">
       <div className="mock-live-head">
         <h2>Live log</h2>
-        <LiveDot live={running} />
+        <LiveDot live={running} beat={entries[entries.length - 1]?.id} />
         <span>{entries.length === 1 ? "1 request" : `${entries.length} requests`}</span>
       </div>
       {newest.length === 0 ? (
@@ -33,7 +35,7 @@ export function LiveLog({ entries, running, onOpen }: LiveLogProps) {
         <ul>
           {newest.map((entry) => (
             <li key={entry.id}>
-              <button type="button" className="mock-hit" onClick={() => onOpen(entry.id)}>
+              <button type="button" className={arrived(entry.at_ms) ? "mock-hit row-new" : "mock-hit"} onClick={() => onOpen(entry.id)}>
                 <MethodBadge method={entry.method} />
                 <span className="mock-hit-path">{entry.path}</span>
                 <span className={`mock-tone-${statusTone(entry.status)}`}>{entry.status}</span>

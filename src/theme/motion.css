@@ -1,0 +1,131 @@
+/* All motion in the app. It only reports state, and none of it runs with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Send: an indeterminate bar, since the duration is unknown. */
+  .request-progress {
+    transition: opacity 150ms;
+  }
+
+  .request-progress-bar {
+    width: 35%;
+  }
+
+  .request-progress-on .request-progress-bar {
+    animation: progress-slide 1.2s ease-in-out infinite;
+  }
+
+  .btn .spinner {
+    animation: spin 700ms linear infinite;
+  }
+
+  .response-arrived > :not(.response-status) {
+    animation: fade-in 150ms ease-out;
+  }
+
+  /* Button press. */
+  .btn,
+  .rail-button {
+    transition: background-color 120ms, transform 80ms;
+  }
+
+  .btn:active:not(:disabled, [aria-disabled="true"]),
+  .rail-button:active {
+    transform: scale(0.97);
+  }
+
+  /* One indicator slides in tabs and in the rail; content switches at once. */
+  .tabs-indicator {
+    transition: transform 150ms ease-out, width 150ms ease-out;
+  }
+
+  .rail-indicator {
+    transition: transform 150ms ease-out;
+  }
+
+  /* Three pulses when a service starts or is hit, then still. */
+  .live-dot:not(.live-dot-off) {
+    animation: live-pulse 600ms ease-out 3;
+  }
+
+  .toggle {
+    transition: background-color 150ms;
+  }
+
+  .toggle-knob {
+    transition: transform 150ms ease-out;
+  }
+
+  /* Theme cross-fade. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 200ms;
+  }
+
+  /* A new capture or log hit; the highlight starts to fade at three seconds. */
+  .row-new {
+    animation: row-enter 150ms ease-out, row-highlight 3.4s ease-out;
+  }
+
+  /* Journey run. */
+  .journey-canvas .journey-edge-active .react-flow__edge-path {
+    animation: edge-flow 600ms linear infinite;
+  }
+
+  .journey-progress span {
+    transition: width 200ms ease-out;
+  }
+
+  /* Tree chevrons turn; children appear without a height animation. */
+  .chevron {
+    transition: transform 150ms ease-out;
+  }
+
+  @keyframes progress-slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(290%);
+    }
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes live-pulse {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse-color, var(--status-success)) 60%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 8px transparent;
+    }
+  }
+
+  @keyframes row-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes row-highlight {
+    0%,
+    88% {
+      background-color: var(--accent-subtle);
+    }
+  }
+
+  @keyframes edge-flow {
+    to {
+      stroke-dashoffset: -10;
+    }
+  }
+}

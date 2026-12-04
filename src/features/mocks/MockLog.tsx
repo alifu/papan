@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MockLogEntry } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
+import { useArrivedSinceMount } from "../../ui/useArrived";
 
 export interface MockLogProps {
   readonly entries: readonly MockLogEntry[];
@@ -14,6 +15,7 @@ const time = (ms: number): string => new Date(ms).toLocaleTimeString();
 
 export function MockLog({ entries, onClear, onCreateRoute, initialOpenId = null }: MockLogProps) {
   const [openId, setOpenId] = useState<number | null>(initialOpenId);
+  const arrived = useArrivedSinceMount();
   const open = entries.find((e) => e.id === openId);
   return (
     <div className="mock-log">
@@ -33,7 +35,7 @@ export function MockLog({ entries, onClear, onCreateRoute, initialOpenId = null 
           <li key={entry.id}>
             <button
               type="button"
-              className="link"
+              className={arrived(entry.at_ms) ? "link row-new" : "link"}
               onClick={() => setOpenId(entry.id === openId ? null : entry.id)}
             >
               <span>{time(entry.at_ms ?? 0)}</span> <b>{entry.method}</b>{" "}

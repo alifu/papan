@@ -15,6 +15,7 @@ function ServerCard({ collectionId, mock, active }: { readonly collectionId: str
   const key = mockKey(collectionId, mock.file);
   const starting = useMockStore((s) => s.starting[key] ?? false);
   const failure = useMockStore((s) => s.startErrors[key]);
+  const lastHit = useMockStore((s) => s.logs[key]?.[s.logs[key].length - 1]?.id);
   const state = serverState(mock, starting, failure);
   const line = `${addressText(mock)} · ${state.word}`;
   const run = (on: boolean) => {
@@ -32,7 +33,7 @@ function ServerCard({ collectionId, mock, active }: { readonly collectionId: str
         onClick={() => useTabsStore.getState().openMock(collectionId, mock.file, mock.name)}
       >
         <span className="mock-server-name">
-          <LiveDot live={state.kind === "running"} />
+          <LiveDot live={state.kind === "running"} beat={lastHit} />
           <span>{mock.name}</span>
         </span>
         <span className={`mock-server-line mock-state-${state.kind}`}>{line}</span>
