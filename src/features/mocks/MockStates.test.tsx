@@ -15,7 +15,7 @@ const summary = { file: "a.mock.yaml", name: "A", port: 0, routes: 0, running: f
 describe("NoMock", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useCollectionsStore.setState({ trees: [makeTree()] });
+    useCollectionsStore.setState({ trees: [makeTree()], status: "ready" });
     useMockStore.setState({ byCollection: {}, logs: {}, starting: {}, startErrors: {} });
     useTabsStore.setState({ tabs: [], activeTabId: null });
     vi.mocked(api.listMocks).mockResolvedValue([]);
@@ -24,7 +24,7 @@ describe("NoMock", () => {
   it("explains what a mock server is and makes the first one", async () => {
     vi.mocked(api.saveMock).mockResolvedValue(summary);
     render(<NoMock />);
-    expect(screen.getByRole("heading", { name: "No mock servers yet" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "No mock servers yet" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "New mock server" }));
     await vi.waitFor(() => expect(useTabsStore.getState().tabs).toHaveLength(1));
   });

@@ -485,3 +485,15 @@
     padding: 10px 12px;
   }
 }
+
+/* React Flow removes the outline from its focusable nodes and edges; put a ring back. */
+.journey-canvas .react-flow__node.react-flow__node:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.journey-canvas .react-flow__edge.react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--focus-ring);
+  stroke-width: 3;
+}

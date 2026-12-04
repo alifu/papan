@@ -1,8 +1,10 @@
+import { PendingState } from "../../ui/PendingState";
+import { combinedState, keyedState } from "../../ui/loadState";
 import { useEffect } from "react";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Button } from "../../ui/Button";
 import { reportError } from "../../ui/toastStore";
-import { useCollectionsStore } from "../collections/collectionsStore";
+import { listLoad, useCollectionsStore } from "../collections/collectionsStore";
 import * as api from "./api";
 import { newJourney } from "./journeyModel";
 import { useJourneyStore } from "./journeyStore";
@@ -36,6 +38,17 @@ export function NoJourney() {
   const collections = useJourneyCollections();
   const count = useJourneyStore((s) => collections.reduce((sum, c) => sum + (s.byCollection[c.id]?.length ?? 0), 0));
   const first = collections[0];
+  const status = useCollectionsStore((s) => s.status);
+  const byCollection = useJourneyStore((s) => s.byCollection);
+  const listFailed = useJourneyStore((s) => s.listFailed);
+  const load = combinedState([listLoad(status), ...collections.map((c) => keyedState(byCollection[c.id], listFailed[c.id]))]);
+  if (count === 0 && load !== "ready") {
+    const retry = () => {
+      if (status === "failed") void useCollectionsStore.getState().load();
+      for (const c of collections) void useJourneyStore.getState().load(c.id);
+    };
+    return <PendingState title="Journeys" load={load} what="journeys" onRetry={retry} />;
+  }
   if (!first) {
     return (
       <div className="empty-state">

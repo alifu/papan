@@ -10,6 +10,8 @@ export const journeyKey = (collectionId: string, file: string): string =>
 export interface JourneyState {
   readonly byCollection: Readonly<Record<string, readonly JourneySummary[]>>;
   readonly runs: Readonly<Record<string, RunState>>;
+  /** Collections whose journeys could not be read. */
+  readonly listFailed: Readonly<Record<string, boolean>>;
   load: (collectionId: string) => Promise<void>;
   remove: (collectionId: string, file: string) => Promise<boolean>;
   /** Starts a run; the steps arrive through `handleEvent`. */
@@ -32,10 +34,13 @@ export const useJourneyStore = create<JourneyState>()((set, get) => {
     set({ runs: { ...get().runs, [key]: next } });
   return {
     byCollection: {},
+    listFailed: {},
     runs: {},
     load: async (collectionId) => {
+      if (get().listFailed[collectionId]) set({ listFailed: { ...get().listFailed, [collectionId]: false } });
       const list = await attempt(() => api.listJourneys(collectionId));
-      if (list)
+      if (list === null) set({ listFailed: { ...get().listFailed, [collectionId]: true } });
+      else if (list)
         set({ byCollection: { ...get().byCollection, [collectionId]: list } });
     },
     remove: async (collectionId, file) => {

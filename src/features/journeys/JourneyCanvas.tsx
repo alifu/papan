@@ -81,6 +81,8 @@ function Canvas({
     for (const change of changes) {
       if (change.type === "dimensions" && change.dimensions)
         sizes.current = { ...sizes.current, [change.id]: change.dimensions };
+      // Enter or Space on a focused node arrives only as a selection change.
+      if (change.type === "select" && change.selected) onSelect(change.id);
       if (change.type === "position" && change.position)
         next = moveNode(next, change.id, change.position.x, change.position.y);
     }
@@ -125,6 +127,9 @@ function Canvas({
       nodeTypes={NODE_TYPES}
       onNodesChange={onNodesChange}
       onDelete={onDelete}
+      onEdgesChange={(changes) => {
+        for (const change of changes) if (change.type === "select" && change.selected) onSelectEdge(change.id);
+      }}
       deleteKeyCode={DELETE_KEYS}
       onConnect={onConnect}
       onNodeClick={(_, node) => onSelect(node.id)}

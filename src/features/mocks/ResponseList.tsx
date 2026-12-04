@@ -1,3 +1,4 @@
+import { moveByArrows } from "../../ui/listKeys";
 import { Button } from "../../ui/Button";
 import { statusTone } from "../../ui/statusTone";
 import type { MResponse, MRoute } from "./mockModel";
@@ -25,7 +26,7 @@ export function ResponseList({ route, selected, onSelect, onAdd }: ResponseListP
         <h2>Responses</h2>
         <Button icon="plus" aria-label="Add response" disabled={route.responses.length >= MAX_RESPONSES} onClick={onAdd} />
       </div>
-      <ul>
+      <ul onKeyDown={moveByArrows("li > button")}>
         {route.responses.map((response, index) => {
           const badge = badgeOf(route, response);
           const summary = ruleSummary(response);

@@ -1,6 +1,8 @@
+import { PendingState } from "../../ui/PendingState";
+import { combinedState, keyedState } from "../../ui/loadState";
 import { useState } from "react";
 import { Button } from "../../ui/Button";
-import { useCollectionsStore } from "../collections/collectionsStore";
+import { listLoad, useCollectionsStore } from "../collections/collectionsStore";
 import { NameDialog } from "../collections/NameDialog";
 import { createMock, useMockCollections } from "./mockActions";
 import { useMockStore } from "./mockStore";
@@ -13,6 +15,18 @@ export function NoMock() {
   const hasMocks = useMockStore((s) => collections.some((c) => (s.byCollection[c.id]?.length ?? 0) > 0));
   const [naming, setNaming] = useState(false);
   const first = collections[0];
+  const status = useCollectionsStore((s) => s.status);
+  const byCollection = useMockStore((s) => s.byCollection);
+  const listFailed = useMockStore((s) => s.listFailed);
+  const load = combinedState([listLoad(status), ...collections.map((c) => keyedState(byCollection[c.id], listFailed[c.id]))]);
+
+  if (!hasMocks && load !== "ready") {
+    const retry = () => {
+      if (status === "failed") void useCollectionsStore.getState().load();
+      for (const c of collections) void useMockStore.getState().load(c.id);
+    };
+    return <PendingState title="Mock servers" load={load} what="mock servers" onRetry={retry} />;
+  }
 
   if (hasMocks) {
     return (

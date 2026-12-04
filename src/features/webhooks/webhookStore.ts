@@ -1,3 +1,4 @@
+import type { LoadState } from "../../ui/loadState";
 import { create } from "zustand";
 import type {
   Capture,
@@ -25,6 +26,9 @@ export interface WebhookState {
   /** Ids of captures that arrived and have not been looked at. */
   readonly fresh: Readonly<Record<string, readonly string[]>>;
   markSeen: (id: string, captureId: string) => void;
+  readonly loadState: LoadState;
+  /** Listeners whose captures could not be read. */
+  readonly captureFailed: Readonly<Record<string, boolean>>;
   load: () => Promise<void>;
   create: () => Promise<WebhookListener | null>;
   save: (config: WebhookConfig) => Promise<boolean>;
@@ -81,6 +85,8 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
 
   return {
     listeners: [],
+    loadState: "loading",
+    captureFailed: {},
     captures: {},
     startErrors: {},
     fresh: {},
@@ -89,8 +95,10 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
       if (unseen.includes(captureId)) set({ fresh: { ...get().fresh, [id]: unseen.filter((c) => c !== captureId) } });
     },
     load: async () => {
+      if (get().loadState === "failed") set({ loadState: "loading" });
       const listeners = await attempt(api.listWebhooks);
-      if (listeners) set({ listeners });
+      if (listeners === null) set({ loadState: "failed" });
+      else set({ listeners: listeners ?? get().listeners, loadState: "ready" });
     },
     create: async () => {
       if (get().listeners.length >= MAX_LISTENERS) {
@@ -139,8 +147,10 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
       }
     },
     loadCaptures: async (id) => {
+      set({ captureFailed: omit(get().captureFailed, id) });
       const list = await attempt(() => api.listCaptures(id));
-      if (list) set({ captures: { ...get().captures, [id]: [...list].reverse() } });
+      if (list === null) set({ captureFailed: { ...get().captureFailed, [id]: true } });
+      else if (list) set({ captures: { ...get().captures, [id]: [...list].reverse() } });
     },
     clearCaptures: async (id) => {
       if (await succeeded(() => api.clearCaptures(id))) {

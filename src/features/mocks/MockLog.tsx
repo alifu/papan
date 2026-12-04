@@ -1,3 +1,6 @@
+import { ListState } from "../../ui/ListState";
+import type { LoadState } from "../../ui/loadState";
+import { moveByArrows } from "../../ui/listKeys";
 import { useState } from "react";
 import type { MockLogEntry } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
@@ -5,6 +8,8 @@ import { useArrivedSinceMount } from "../../ui/useArrived";
 
 export interface MockLogProps {
   readonly entries: readonly MockLogEntry[];
+  readonly load?: LoadState;
+  readonly onRetry?: () => void;
   readonly onClear: () => void;
   readonly onCreateRoute: (entry: MockLogEntry) => void;
   /** The entry to show on arrival. */
@@ -13,7 +18,7 @@ export interface MockLogProps {
 
 const time = (ms: number): string => new Date(ms).toLocaleTimeString();
 
-export function MockLog({ entries, onClear, onCreateRoute, initialOpenId = null }: MockLogProps) {
+export function MockLog({ entries, onClear, onCreateRoute, initialOpenId = null, load = "ready", onRetry = () => {} }: MockLogProps) {
   const [openId, setOpenId] = useState<number | null>(initialOpenId);
   const arrived = useArrivedSinceMount();
   const open = entries.find((e) => e.id === openId);
@@ -27,10 +32,8 @@ export function MockLog({ entries, onClear, onCreateRoute, initialOpenId = null 
           onClick={onClear}
         />
       </div>
-      {entries.length === 0 ? (
-        <p className="empty-text">No requests yet.</p>
-      ) : null}
-      <ul aria-label="Requests" className="mock-log-list">
+      <ListState load={load} count={entries.length} what="the request log" empty={<p className="empty-text">No requests yet.</p>} onRetry={onRetry} />
+      <ul onKeyDown={moveByArrows(".link")} aria-label="Requests" className="mock-log-list">
         {[...entries].reverse().map((entry) => (
           <li key={entry.id}>
             <button

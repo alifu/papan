@@ -21,7 +21,7 @@ const listed = [
 describe("JourneysPanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useCollectionsStore.setState({ trees: [makeTree()] });
+    useCollectionsStore.setState({ trees: [makeTree()], status: "ready" });
     useJourneyStore.setState({ byCollection: {}, runs: {} });
     useToastStore.setState({ toasts: [] });
     useTabsStore.setState({ tabs: [], activeTabId: null });
@@ -95,7 +95,7 @@ describe("NoJourney", () => {
     vi.mocked(api.saveJourney).mockResolvedValue(listed[0]!);
     vi.mocked(api.listJourneys).mockResolvedValue([]);
     render(<NoJourney />);
-    expect(screen.getByRole("heading", { name: "No journeys yet" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "No journeys yet" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "New journey" }));
     await vi.waitFor(() => expect(useTabsStore.getState().tabs).toHaveLength(1));
   });

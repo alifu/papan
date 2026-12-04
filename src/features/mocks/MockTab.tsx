@@ -1,3 +1,4 @@
+import { keyedState } from "../../ui/loadState";
 import { useEffect, useState } from "react";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Button } from "../../ui/Button";
@@ -74,6 +75,9 @@ export function MockTab(props: MockTabProps) {
   const starting = useMockStore((s) => s.starting[key] ?? false);
   const startError = useMockStore((s) => s.startErrors[key]);
   const entries = useMockStore((s) => s.logs[key] ?? NO_ENTRIES);
+  const logFailed = useMockStore((s) => s.logFailed[key]);
+  const logLoad = keyedState(useMockStore((s) => s.logs[key]), logFailed);
+  const reloadLog = () => void useMockStore.getState().loadLog(collectionId, file);
   const [openHit, setOpenHit] = useState<number | null>(null);
   const [focusPort, setFocusPort] = useState(false);
   const commands = useMockCommands(props, entry);
@@ -161,6 +165,8 @@ export function MockTab(props: MockTabProps) {
         <div className="mock-page">
           <MockLog
             entries={entries}
+            load={logLoad}
+            onRetry={reloadLog}
             initialOpenId={openHit}
             onClear={() => void useMockStore.getState().clearLog(collectionId, file)}
             onCreateRoute={(logged) => {
@@ -190,7 +196,7 @@ export function MockTab(props: MockTabProps) {
               </div>
             </div>
           )}
-          <LiveLog entries={entries} running={running} onOpen={openLog} />
+          <LiveLog entries={entries} running={running} onOpen={openLog} load={logLoad} onRetry={reloadLog} />
         </>
       )}
     </div>

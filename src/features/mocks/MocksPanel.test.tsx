@@ -28,7 +28,7 @@ const listed = (running = false) => [
 describe("MocksPanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useCollectionsStore.setState({ trees: [makeTree()] });
+    useCollectionsStore.setState({ trees: [makeTree()], status: "ready" });
     useMockStore.setState({ byCollection: {}, logs: {}, starting: {}, startErrors: {} });
     useMockDraftStore.setState({ entries: {}, failures: {} });
     useToastStore.setState({ toasts: [] });

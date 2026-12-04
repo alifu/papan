@@ -1,3 +1,4 @@
+import { ListState } from "../../ui/ListState";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConflictSide, GitBranch, GitStatus } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
@@ -8,6 +9,7 @@ import { useCollectionsStore } from "../collections/collectionsStore";
 import { collectionLocation } from "../locations";
 import { isDirty } from "../request/requestStore";
 import * as api from "./api";
+import "./git.css";
 import {
   changeLabel,
   conflictsOf,
@@ -59,7 +61,10 @@ export function GitDialog({ collectionId, onClose }: GitDialogProps) {
     };
   }, []);
 
+  const [failed, setFailed] = useState(false);
+
   const refresh = useCallback(async () => {
+    setFailed(false);
     const seq = ++refreshSeq.current;
     const stale = () => closed.current || seq !== refreshSeq.current;
     try {
@@ -71,6 +76,7 @@ export function GitDialog({ collectionId, onClose }: GitDialogProps) {
       setStatus(next);
       setBranches(list);
     } catch (err) {
+      if (!stale()) setFailed(true);
       reportError(err);
     }
   }, [collectionId]);
@@ -127,11 +133,11 @@ export function GitDialog({ collectionId, onClose }: GitDialogProps) {
     }
   };
 
-  const title = `Git — ${name ?? "Collection"}`;
+  const title = `Git: ${name ?? "Collection"}`;
   if (!status)
     return (
       <Dialog open title={title} onClose={onClose} cancelLabel="Close">
-        <p>Loading…</p>
+        <ListState load={failed ? "failed" : "loading"} count={0} what="Git status" empty={null} onRetry={() => void refresh()} />
       </Dialog>
     );
   if (!status.git_available) {
@@ -254,7 +260,7 @@ export function GitDialog({ collectionId, onClose }: GitDialogProps) {
 
       {conflicts.length > 0 ? (
         <section aria-label="Conflicts">
-          <h4>Conflicts</h4>
+          <h2>Conflicts</h2>
           <ul>
             {conflicts.map((f) => (
               <li key={f.path}>
@@ -278,11 +284,11 @@ export function GitDialog({ collectionId, onClose }: GitDialogProps) {
       ) : null}
 
       <section aria-label="Changes">
-        <h4>Changes ({status.files.length})</h4>
+        <h2>Changes ({status.files.length})</h2>
         {status.files.length === 0 ? (
           <p>
             {status.merging
-              ? "Merge in progress — commit to finish."
+              ? "Merge in progress. Commit to finish."
               : "Nothing to commit."}
           </p>
         ) : null}
@@ -291,7 +297,7 @@ export function GitDialog({ collectionId, onClose }: GitDialogProps) {
             <li key={f.path}>
               <button
                 type="button"
-                className="link"
+                className="git-file"
                 onClick={() => void showDiff(f.path)}
               >
                 {f.path}

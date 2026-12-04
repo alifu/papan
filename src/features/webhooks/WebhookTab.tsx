@@ -1,3 +1,4 @@
+import { keyedState } from "../../ui/loadState";
 import { useEffect, useState } from "react";
 import { reportError, showToast } from "../../ui/toastStore";
 import { copyText } from "../response/clipboard";
@@ -39,6 +40,7 @@ export function WebhookTab({ webhookId }: { readonly webhookId: string }) {
   const listener = useWebhookStore((s) => s.listeners.find((l) => l.config.id === webhookId));
   const failure = useWebhookStore((s) => s.startErrors[webhookId]);
   const fresh = useWebhookStore((s) => s.fresh[webhookId] ?? NONE);
+  const captureLoad = keyedState(useWebhookStore((s) => s.captures[webhookId]), useWebhookStore((s) => s.captureFailed[webhookId]));
   const { captures, selectedId, select } = useSelectedCapture(webhookId);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusPort, setFocusPort] = useState(false);
@@ -111,12 +113,14 @@ export function WebhookTab({ webhookId }: { readonly webhookId: string }) {
             fresh={fresh}
             unmatched={listener.unmatched}
             emptyText={listening ? "Nothing captured yet" : "The listener is not running"}
+            load={captureLoad}
+            onRetry={() => void useWebhookStore.getState().loadCaptures(webhookId)}
             onSelect={select}
           />
           <div className="capture-side">
             {selectedId ? (
               <CaptureDetail key={selectedId} listener={listener} captureId={selectedId} />
-            ) : state.kind === "failed" ? null : (
+            ) : state.kind === "failed" || captureLoad !== "ready" ? null : (
               <NothingSelected listening={listening} onCopy={() => void copyUrl()} />
             )}
           </div>

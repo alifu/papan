@@ -37,6 +37,7 @@ describe("CollectionsPanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useCollectionsStore.setState(useCollectionsStore.getInitialState(), true);
+    useCollectionsStore.setState({ status: "ready" });
     useTabsStore.setState(useTabsStore.getInitialState(), true);
     useToastStore.setState({ toasts: [] });
   });

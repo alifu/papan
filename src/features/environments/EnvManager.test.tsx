@@ -30,6 +30,13 @@ beforeEach(() => {
 const open = (collectionId: string | null = "c1") => render(<EnvManager collectionId={collectionId} onClose={vi.fn()} />);
 
 describe("EnvManager", () => {
+  it("offers no Delete on the blank row that waits at the end", async () => {
+    open();
+    await screen.findByLabelText("Variable name 1");
+    expect(screen.getByRole("button", { name: "Delete variable 1" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete variable 2" })).toBeDisabled();
+  });
+
   it("edits and saves globals, then refetches effective variables", async () => {
     open();
     const name = await screen.findByLabelText("Variable name 1");

@@ -1,3 +1,6 @@
+import { ListState } from "../../ui/ListState";
+import type { LoadState } from "../../ui/loadState";
+import { moveByArrows } from "../../ui/listKeys";
 import { useState } from "react";
 import type { CaptureSummary } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
@@ -22,10 +25,12 @@ export interface CaptureListProps {
   readonly unmatched: number;
   /** What to say when nothing has been captured. */
   readonly emptyText: string;
+  readonly load?: LoadState;
+  readonly onRetry?: () => void;
   readonly onSelect: (id: string) => void;
 }
 
-export function CaptureList({ captures, selectedId, fresh, unmatched, emptyText, onSelect }: CaptureListProps) {
+export function CaptureList({ captures, selectedId, fresh, unmatched, emptyText, onSelect, load = "ready", onRetry = () => {} }: CaptureListProps) {
   const [filtering, setFiltering] = useState(false);
   const [query, setQuery] = useState("");
   const wanted = filtering ? query.trim().toLowerCase() : "";
@@ -40,8 +45,10 @@ export function CaptureList({ captures, selectedId, fresh, unmatched, emptyText,
       {filtering ? (
         <input type="search" aria-label="Filter captures" placeholder="Method, path or type" value={query} autoFocus onChange={(e) => setQuery(e.target.value)} />
       ) : null}
-      {captures.length === 0 ? <p className="empty-text">{emptyText}</p> : shown.length === 0 ? <p className="empty-text">No matches.</p> : null}
-      <ul className="capture-list" aria-label="Captured requests">
+      <ListState load={load} count={captures.length} what="captures" empty={<p className="empty-text">{emptyText}</p>} onRetry={onRetry}>
+        {shown.length === 0 ? <p className="empty-text">No matches.</p> : null}
+      </ListState>
+      <ul onKeyDown={moveByArrows(".capture-row")} className="capture-list" aria-label="Captured requests">
         {shown.map((c) => (
           <li key={c.id}>
             <button type="button" className={fresh.includes(c.id) ? "capture-row row-new" : "capture-row"} aria-current={c.id === selectedId} onClick={() => onSelect(c.id)}>

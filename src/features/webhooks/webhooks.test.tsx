@@ -37,7 +37,7 @@ const capture: Capture = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useWebhookStore.setState({ listeners: [], captures: {}, startErrors: {}, fresh: {} });
+  useWebhookStore.setState({ listeners: [], loadState: "ready", captures: {}, captureFailed: {}, startErrors: {}, fresh: {} });
   useTabsStore.setState(useTabsStore.getInitialState(), true);
   vi.mocked(api.listCaptures).mockResolvedValue([]);
   vi.mocked(api.readCapture).mockResolvedValue(capture);
@@ -183,7 +183,7 @@ describe("WebhookTab", () => {
   it("waits for the first request, offering the URL", async () => {
     useWebhookStore.setState({ listeners: [running()] });
     render(<WebhookTab webhookId="a" />);
-    expect(screen.getByRole("heading", { name: "Waiting for the first request" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Waiting for the first request" })).toBeVisible();
     expect(screen.getByText("Nothing captured yet")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Copy URL" }));
     expect(copyText).toHaveBeenCalledWith("http://127.0.0.1:9123/hooks");

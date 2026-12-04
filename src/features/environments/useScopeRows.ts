@@ -12,6 +12,9 @@ export interface ScopeRows {
   readonly rows: readonly VariableRow[];
   readonly errors: Readonly<Record<string, string>>;
   readonly loading: boolean;
+  /** The scope could not be read; `retry` reads it again. */
+  readonly failed: boolean;
+  retry: () => void;
   readonly dirty: boolean;
   setRows: (rows: readonly VariableRow[]) => void;
   save: () => Promise<boolean>;
@@ -22,11 +25,14 @@ export function useScopeRows(scope: VarScope | null): ScopeRows {
   const [rows, setRows] = useState<readonly VariableRow[]>([]);
   const [saved, setSaved] = useState<readonly VariableRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const scopeKey = scope ? JSON.stringify(scope) : "";
 
   useEffect(() => {
     setErrors({});
+    setFailed(false);
     if (!scope) {
       setRows([]);
       setSaved([]);
@@ -44,7 +50,10 @@ export function useScopeRows(scope: VarScope | null): ScopeRows {
       },
       (err: unknown) => {
         if (!live) return;
+        setRows([]);
+        setSaved([]);
         setLoading(false);
+        setFailed(true);
         reportError(err);
       },
     );
@@ -52,7 +61,7 @@ export function useScopeRows(scope: VarScope | null): ScopeRows {
       live = false;
     };
     // `scopeKey` identifies `scope`.
-  }, [scopeKey]);
+  }, [scopeKey, attempt]);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!scope) return false;
@@ -73,5 +82,7 @@ export function useScopeRows(scope: VarScope | null): ScopeRows {
     }
   }, [rows, scopeKey]);
 
-  return { rows, errors, loading, dirty: isDirty(rows, saved), setRows, save };
+  const retry = () => setAttempt((n) => n + 1);
+
+  return { rows, errors, loading, failed, retry, dirty: isDirty(rows, saved), setRows, save };
 }

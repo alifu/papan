@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Button } from "../../ui/Button";
+import { Menu } from "../../ui/Menu";
 import { reportError, showToast } from "../../ui/toastStore";
 import { useCollectionsStore } from "../collections/collectionsStore";
 import { useEnvStore } from "../environments/envStore";
@@ -10,7 +11,7 @@ import { flattenRequests } from "./flowMap";
 import { JourneyCanvas } from "./JourneyCanvas";
 import { isDirty, useJourneyDraftStore, type JourneyDraft } from "./journeyDraftStore";
 import { JourneyHeader } from "./JourneyHeader";
-import { draftProblems, autoLayout, patchEdge, patchNode, removeEdge, removeNode } from "./journeyModel";
+import { draftProblems, autoLayout, connect, patchEdge, patchNode, removeEdge, removeNode } from "./journeyModel";
 import { UnreadableJourney } from "./JourneyStates";
 import { journeyKey, useJourneyStore } from "./journeyStore";
 import { doneSteps, nodeTitle, stepNodes } from "./journeyView";
@@ -84,6 +85,9 @@ function JourneySide({ journeyId, collectionId, entry }: { readonly journeyId: s
       </aside>
     );
   }
+  // The keyboard way to do what dragging from one node to another does.
+  const targets = node ? (draft.nodes ?? []).filter((n) => connect(draft, node.id, n.id) !== draft) : [];
+  const targetLabel = (id: string) => (targets.filter((t) => titleOf(t.id) === titleOf(id)).length > 1 ? `${titleOf(id)} (${id})` : titleOf(id));
   const remove = () => {
     if (!selection) return;
     store.edit(journeyId, selection.kind === "node" ? removeNode(draft, selection.id) : removeEdge(draft, selection.id));
@@ -98,6 +102,9 @@ function JourneySide({ journeyId, collectionId, entry }: { readonly journeyId: s
       ) : (
         <p className="empty-text">Select a node to edit it.</p>
       )}
+      {node && targets.length > 0 ? (
+        <Menu label="Connect to" items={targets.map((t) => ({ label: targetLabel(t.id), onSelect: () => store.edit(journeyId, connect(draft, node.id, t.id)) }))} />
+      ) : null}
       {edge || (node && node.type !== "start") ? <Button icon="close" label={edge ? "Delete edge" : "Delete node"} onClick={remove} /> : null}
     </aside>
   );

@@ -540,3 +540,20 @@
   border-right-color: transparent;
   border-radius: 50%;
 }
+
+/* Grouped fields in a dialog take the app's border, not the browser's grooved one. */
+.dialog fieldset {
+  margin: 0 0 12px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.load-failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  color: var(--status-error);
+}

@@ -1,3 +1,4 @@
+import { moveByArrows } from "../../ui/listKeys";
 import { Button } from "../../ui/Button";
 import { Menu } from "../../ui/Menu";
 import { MethodBadge } from "../../ui/MethodBadge";
@@ -34,7 +35,7 @@ export function MockOutline({ mockId }: { readonly mockId: string }) {
           ]}
         />
       </div>
-      <ul aria-label="Routes" className="mock-outline-list">
+      <ul onKeyDown={moveByArrows(".mock-outline-item")} aria-label="Routes" className="mock-outline-list">
         {draft.routes.map((route, index) => (
           <li key={route.id}>
             <button
@@ -57,7 +58,7 @@ export function MockOutline({ mockId }: { readonly mockId: string }) {
         <h3>Data buckets</h3>
         <Button icon="database" aria-label="Edit data buckets" onClick={() => store.show(mockId, "data")} />
       </div>
-      <ul aria-label="Data buckets" className="mock-outline-list">
+      <ul onKeyDown={moveByArrows(".mock-outline-item")} aria-label="Data buckets" className="mock-outline-list">
         {draft.data.map((bucket) => {
           const items = itemsText(bucket.value ?? "[]");
           return (

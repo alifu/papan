@@ -1,3 +1,4 @@
+import { PendingState } from "../../ui/PendingState";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Button } from "../../ui/Button";
 import { MAX_LISTENERS } from "./schema";
@@ -11,6 +12,10 @@ export async function createListener(): Promise<void> {
 /** The main area of the Webhooks module with no listener open. */
 export function NoListener() {
   const count = useWebhookStore((s) => s.listeners.length);
+  const load = useWebhookStore((s) => s.loadState);
+  if (count === 0 && load !== "ready") {
+    return <PendingState title="Webhooks" load={load} what="webhook listeners" onRetry={() => void useWebhookStore.getState().load()} />;
+  }
   if (count > 0) {
     return (
       <div className="empty-state">

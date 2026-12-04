@@ -1,3 +1,7 @@
+import { CollectionsPending } from "../collections/CollectionsPending";
+import { ListState } from "../../ui/ListState";
+import { keyedState } from "../../ui/loadState";
+import { moveByArrows } from "../../ui/listKeys";
 import type { MockSummary } from "../../ipc/bindings";
 import { useTabsStore } from "../../shell/tabsStore";
 import { LiveDot } from "../../ui/LiveDot";
@@ -59,9 +63,10 @@ function ServerCard({ collectionId, mock, active }: { readonly collectionId: str
 export function MocksPanel() {
   const collections = useMockCollections();
   const byCollection = useMockStore((s) => s.byCollection);
+  const listFailed = useMockStore((s) => s.listFailed);
   const open = useTabsStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.mock);
 
-  if (collections.length === 0) return <p className="empty-text">No mock servers yet. Open a collection to add one.</p>;
+  if (collections.length === 0) return <CollectionsPending count={0} none={<p className="empty-text">No mock servers yet. Open a collection to add one.</p>} />;
 
   return (
     <div className="mocks-panel">
@@ -82,8 +87,8 @@ export function MocksPanel() {
                 ]}
               />
             </div>
-            {mocks.length === 0 ? <p className="empty-text">No mock servers yet.</p> : null}
-            <ul className="mock-servers" aria-label={`Mock servers of ${collection.name}`}>
+            <ListState load={keyedState(byCollection[collection.id], listFailed[collection.id])} count={mocks.length} what="mock servers" empty={<p className="empty-text">No mock servers yet.</p>} onRetry={() => void useMockStore.getState().load(collection.id)} />
+            <ul onKeyDown={moveByArrows(".mock-server-open")} className="mock-servers" aria-label={`Mock servers of ${collection.name}`}>
               {mocks.map((mock) => (
                 <ServerCard
                   key={mock.file}

@@ -24,6 +24,9 @@ export interface MockState {
   /** Mocks being started, and why the last start of one failed, by `mockKey`. */
   readonly starting: Readonly<Record<string, boolean>>;
   readonly startErrors: Readonly<Record<string, string>>;
+  /** Collections whose mocks, and mocks whose log, could not be read. */
+  readonly listFailed: Readonly<Record<string, boolean>>;
+  readonly logFailed: Readonly<Record<string, boolean>>;
   load: (collectionId: string) => Promise<void>;
   loadLog: (collectionId: string, file: string) => Promise<void>;
   clearLog: (collectionId: string, file: string) => Promise<void>;
@@ -50,16 +53,23 @@ export const useMockStore = create<MockState>()((set, get) => {
   return {
     byCollection: {},
     logs: {},
+    listFailed: {},
+    logFailed: {},
     starting: {},
     startErrors: {},
     load: async (collectionId) => {
+      if (get().listFailed[collectionId]) set({ listFailed: { ...get().listFailed, [collectionId]: false } });
       const list = await attempt(() => api.listMocks(collectionId));
-      if (list)
+      if (list === null) set({ listFailed: { ...get().listFailed, [collectionId]: true } });
+      else if (list)
         set({ byCollection: { ...get().byCollection, [collectionId]: list } });
     },
     loadLog: async (collectionId, file) => {
+      const key = mockKey(collectionId, file);
+      if (get().logFailed[key]) set({ logFailed: { ...get().logFailed, [key]: false } });
       const entries = await attempt(() => api.mockLog(collectionId, file));
-      if (entries)
+      if (entries === null) set({ logFailed: { ...get().logFailed, [key]: true } });
+      else if (entries)
         set({
           logs: { ...get().logs, [mockKey(collectionId, file)]: entries },
         });

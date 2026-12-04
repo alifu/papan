@@ -26,6 +26,8 @@ export function JourneyHeader(props: JourneyHeaderProps) {
   return (
     <header className="journey-head">
       <div className="journey-title">
+        {/* The name is edited in place, so the heading is for screen readers only. */}
+        <h1 className="visually-hidden">{props.name}</h1>
         <input aria-label="Journey name" className="journey-name" value={props.name} onChange={(e) => props.onName(e.target.value)} />
         <span className="journey-file">
           {`journeys/${props.file} · `}

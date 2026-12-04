@@ -29,3 +29,4 @@ graphify-out/
 coverage/
 test-results/
 playwright-report/
+test-results-qa/

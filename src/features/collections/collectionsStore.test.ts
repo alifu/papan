@@ -23,11 +23,11 @@ describe("collectionsStore", () => {
     expect(state().status).toBe("ready");
   });
 
-  it("load failure keeps state, reports and becomes ready", async () => {
+  it("load failure keeps state, reports and becomes failed", async () => {
     vi.mocked(api.listCollections).mockRejectedValue(appError("Disk gone"));
     await state().load();
     expect(state().trees).toEqual([]);
-    expect(state().status).toBe("ready");
+    expect(state().status).toBe("failed");
     expect(toasts()).toEqual(["Disk gone"]);
   });
 

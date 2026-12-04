@@ -1,3 +1,4 @@
+import { ListState } from "../../ui/ListState";
 import { useState, type ReactNode } from "react";
 import type { RequestKind, ScriptTarget } from "../../ipc/bindings";
 import { useDialogsStore } from "../../shell/dialogsStore";
@@ -8,7 +9,7 @@ import { reportError } from "../../ui/toastStore";
 import { collectionLocation } from "../locations";
 import * as api from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { useCollectionsStore } from "./collectionsStore";
+import { listLoad, useCollectionsStore } from "./collectionsStore";
 import { NameDialog } from "./NameDialog";
 import type { RowActions } from "./rowMenu";
 import { ScriptsDialog } from "./ScriptsDialog";
@@ -36,6 +37,7 @@ function deleteMessage(row: TreeRowModel): string {
 
 /** `children` sit under the filter, above the collection tree. */
 export function CollectionsPanel({ children }: { readonly children?: ReactNode }) {
+  const status = useCollectionsStore((s) => s.status);
   const trees = useCollectionsStore((s) => s.trees);
   const store = useCollectionsStore;
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -163,9 +165,7 @@ export function CollectionsPanel({ children }: { readonly children?: ReactNode }
       )}
       <div className="sidebar-scroll">
         {children}
-        {trees.length === 0 ? (
-          <p className="empty-text">{EMPTY_TEXT}</p>
-        ) : (
+        <ListState load={listLoad(status)} count={trees.length} what="collections" empty={<p className="empty-text">{EMPTY_TEXT}</p>} onRetry={() => void useCollectionsStore.getState().load()}>
           <TreeView
             trees={trees}
             query={query}
@@ -173,7 +173,7 @@ export function CollectionsPanel({ children }: { readonly children?: ReactNode }
             onOpenRequest={(row) => openRequestTab(row.collectionId, row.path, row.name)}
             onMove={(row, folder, index) => void move(row, folder, index)}
           />
-        )}
+        </ListState>
       </div>
       {dialog &&
       dialog.kind !== "delete" &&

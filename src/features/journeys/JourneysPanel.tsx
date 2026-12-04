@@ -1,3 +1,7 @@
+import { CollectionsPending } from "../collections/CollectionsPending";
+import { ListState } from "../../ui/ListState";
+import { keyedState } from "../../ui/loadState";
+import { moveByArrows } from "../../ui/listKeys";
 import type { JourneySummary } from "../../ipc/bindings";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Button } from "../../ui/Button";
@@ -72,9 +76,10 @@ function Palette({ journeyId }: { readonly journeyId: string }) {
 export function JourneysPanel() {
   const collections = useJourneyCollections();
   const byCollection = useJourneyStore((s) => s.byCollection);
+  const listFailed = useJourneyStore((s) => s.listFailed);
   const open = useTabsStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.journey);
 
-  if (collections.length === 0) return <p className="empty-text">No journeys yet. Open a collection to add one.</p>;
+  if (collections.length === 0) return <CollectionsPending count={0} none={<p className="empty-text">No journeys yet. Open a collection to add one.</p>} />;
 
   return (
     <div className="journeys-panel">
@@ -86,8 +91,8 @@ export function JourneysPanel() {
               <span>{collection.name}</span>
               <Button icon="plus" aria-label={`New journey in ${collection.name}`} onClick={() => void createJourney(collection.id)} />
             </div>
-            {journeys.length === 0 ? <p className="empty-text">No journeys yet.</p> : null}
-            <ul className="journey-list" aria-label={`Journeys of ${collection.name}`}>
+            <ListState load={keyedState(byCollection[collection.id], listFailed[collection.id])} count={journeys.length} what="journeys" empty={<p className="empty-text">No journeys yet.</p>} onRetry={() => void useJourneyStore.getState().load(collection.id)} />
+            <ul onKeyDown={moveByArrows(".journey-open")} className="journey-list" aria-label={`Journeys of ${collection.name}`}>
               {journeys.map((journey) => (
                 <JourneyCard key={journey.file} collectionId={collection.id} journey={journey} active={open?.collectionId === collection.id && open.file === journey.file} />
               ))}

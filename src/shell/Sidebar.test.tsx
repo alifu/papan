@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useCollectionsStore } from "../features/collections/collectionsStore";
 import { installMemoryStorage } from "../ui/memoryStorage";
 import { useDialogsStore } from "./dialogsStore";
 import { useLayoutStore } from "./layoutStore";
@@ -13,6 +14,7 @@ describe("Sidebar", () => {
     installMemoryStorage();
     useLayoutStore.setState(useLayoutStore.getInitialState(), true);
     useDialogsStore.setState({ open: null });
+    useCollectionsStore.setState({ status: "ready" });
   });
 
   afterEach(() => {

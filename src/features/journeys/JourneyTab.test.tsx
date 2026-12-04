@@ -54,6 +54,12 @@ describe("JourneyTab", () => {
     vi.mocked(api.listJourneys).mockResolvedValue([]);
   });
 
+  it("has the journey's name as the page heading", async () => {
+    show();
+    const name = await screen.findByLabelText("Journey name");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent((name as HTMLInputElement).value);
+  });
+
   it("loads the journey; Save waits for a change", async () => {
     show();
     expect(await screen.findByText("2 nodes")).toBeVisible();
@@ -77,6 +83,22 @@ describe("JourneyTab", () => {
     expect(file).toBe("signup.journey.yaml");
     expect(sent.nodes).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("connects the selected node to another one without dragging", async () => {
+    vi.mocked(api.saveJourney).mockResolvedValue({ file: "signup.journey.yaml", name: "Signup", nodes: 3, error: null });
+    show();
+    await screen.findByText("2 nodes");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add node" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "End" }));
+    await userEvent.click(screen.getByRole("button", { name: "pick n2" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Connect to" }));
+    expect(screen.getByRole("menu", { name: "Connect to" })).not.toHaveTextContent("Start");
+    await userEvent.click(screen.getByRole("menuitem", { name: "End" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const sent = vi.mocked(api.saveJourney).mock.calls[0]![2];
+    expect(sent.edges?.map((e) => `${e.from}>${e.to}`)).toEqual(["n1>n2", "n2>n3"]);
+    expect(screen.queryByRole("menuitem", { name: "Connect to" })).not.toBeInTheDocument();
   });
 
   it("warns about a Request node with no request", async () => {

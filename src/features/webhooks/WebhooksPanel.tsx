@@ -1,3 +1,5 @@
+import { ListState } from "../../ui/ListState";
+import { moveByArrows } from "../../ui/listKeys";
 import type { WebhookListener } from "../../ipc/bindings";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Button } from "../../ui/Button";
@@ -52,6 +54,7 @@ function ListenerCard({ listener, active }: { readonly listener: WebhookListener
 
 export function WebhooksPanel() {
   const listeners = useWebhookStore((s) => s.listeners);
+  const loadState = useWebhookStore((s) => s.loadState);
   const openId = useTabsStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.webhookId);
 
   return (
@@ -59,15 +62,13 @@ export function WebhooksPanel() {
       <div className="listener-actions">
         <Button icon="plus" aria-label="New listener" disabled={listeners.length >= MAX_LISTENERS} onClick={() => void createListener()} />
       </div>
-      {listeners.length === 0 ? (
-        <p className="empty-text">{EMPTY_TEXT}</p>
-      ) : (
-        <ul className="listener-list" aria-label="Webhook listeners">
+      <ListState load={loadState} count={listeners.length} what="webhook listeners" empty={<p className="empty-text">{EMPTY_TEXT}</p>} onRetry={() => void useWebhookStore.getState().load()}>
+        <ul onKeyDown={moveByArrows(".listener-open")} className="listener-list" aria-label="Webhook listeners">
           {listeners.map((listener) => (
             <ListenerCard key={listener.config.id} listener={listener} active={listener.config.id === openId} />
           ))}
         </ul>
-      )}
+      </ListState>
       <p className="listener-note">
         <Icon name="lock" />
         <span>Captures stay in memory only and are cleared when the app quits.</span>

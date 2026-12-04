@@ -1,3 +1,5 @@
+import { ListState } from "../../ui/ListState";
+import { moveByArrows } from "../../ui/listKeys";
 import { useEffect } from "react";
 import type { HistoryEntry } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
@@ -16,6 +18,7 @@ const outcome = (entry: HistoryEntry): string =>
 export function HistoryPanel() {
   const entries = useHistoryStore((s) => s.entries);
   const load = useHistoryStore((s) => s.load);
+  const loadState = useHistoryStore((s) => s.loadState);
   const clear = useHistoryStore((s) => s.clear);
   const restore = useHistoryStore((s) => s.restore);
   const openRequest = useTabsStore((s) => s.openRequest);
@@ -33,10 +36,8 @@ export function HistoryPanel() {
   return (
     <div className="history-panel">
       <Button className="history-clear" label="Clear" disabled={entries.length === 0} onClick={() => void clear()} />
-      {entries.length === 0 ? (
-        <p className="empty-text">No requests sent yet.</p>
-      ) : (
-        <ul className="history-list">
+      <ListState load={loadState} count={entries.length} what="history" empty={<p className="empty-text">No requests sent yet.</p>} onRetry={() => void load()}>
+        <ul onKeyDown={moveByArrows(".history-item")} className="history-list">
           {entries.map((entry) => (
             <li key={entry.id}>
               <button type="button" className="history-item" onClick={() => void open(entry.id)}>
@@ -48,7 +49,7 @@ export function HistoryPanel() {
             </li>
           ))}
         </ul>
-      )}
+      </ListState>
     </div>
   );
 }

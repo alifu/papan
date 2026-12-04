@@ -98,7 +98,8 @@
   color: var(--text-primary);
 }
 
-.tree-row[aria-selected="true"] {
+.tree-row[aria-selected="true"],
+.scratch-list .tree-row:has([aria-current="true"]) {
   background: var(--bg-selected);
   color: var(--text-primary);
 }
