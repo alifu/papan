@@ -363,6 +363,19 @@
   background: var(--status-success);
 }
 
+.statusbar-item-failed,
+.statusbar-item-failed:hover {
+  color: var(--status-error);
+}
+
+.statusbar-item-starting .status-dot {
+  background: var(--accent-default);
+}
+
+.statusbar-item-failed .status-dot {
+  background: var(--status-error);
+}
+
 .statusbar-info {
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -371,7 +384,7 @@
 
 .statusbar-error {
   padding: 0 4px;
-  color: var(--color-error-text);
+  color: var(--status-error);
 }
 
 .scratch-open {

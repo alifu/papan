@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useCollectionsStore } from "../features/collections/collectionsStore";
 import { NameDialog } from "../features/collections/NameDialog";
 import { JourneyTab } from "../features/journeys/JourneyTab";
+import { NoMock } from "../features/mocks/MockStates";
 import { MockTab } from "../features/mocks/MockTab";
 import { RequestEditor } from "../features/request/RequestEditor";
 import { WebhookTab } from "../features/webhooks/WebhookTab";
@@ -91,7 +92,7 @@ export function TabPanel() {
     const { emptyText } = MODULE_META[module];
     return (
       <div role="tabpanel" id={TAB_PANEL_ID} aria-label={emptyText} className="tabpanel">
-        {module === "requests" ? <NoRequest /> : <p className="empty-text">{emptyText}</p>}
+        {module === "requests" ? <NoRequest /> : module === "mocks" ? <NoMock /> : <p className="empty-text">{emptyText}</p>}
       </div>
     );
   }

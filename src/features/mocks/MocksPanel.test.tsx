@@ -6,6 +6,8 @@ import { useToastStore } from "../../ui/toastStore";
 import { makeTree } from "../../test/fixtures";
 import { useCollectionsStore } from "../collections/collectionsStore";
 import * as api from "./api";
+import { useMockDraftStore } from "./mockDraftStore";
+import { newRoute } from "./mockModel";
 import { MocksPanel } from "./MocksPanel";
 import { useMockStore } from "./mockStore";
 
@@ -27,7 +29,8 @@ describe("MocksPanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useCollectionsStore.setState({ trees: [makeTree()] });
-    useMockStore.setState({ byCollection: {}, logs: {} });
+    useMockStore.setState({ byCollection: {}, logs: {}, starting: {}, startErrors: {} });
+    useMockDraftStore.setState({ entries: {}, failures: {} });
     useToastStore.setState({ toasts: [] });
     useTabsStore.setState({ tabs: [], activeTabId: null });
     vi.mocked(api.listMocks).mockResolvedValue(listed());
@@ -42,7 +45,7 @@ describe("MocksPanel", () => {
   it("lists mocks per collection and opens one in a tab", async () => {
     render(<MocksPanel />);
     await userEvent.click(
-      await screen.findByRole("button", { name: /^Users\s*\d/ }),
+      await screen.findByRole("button", { name: /^Users, / }),
     );
     expect(useTabsStore.getState().tabs[0]).toMatchObject({
       kind: "mock",
@@ -53,9 +56,8 @@ describe("MocksPanel", () => {
   it("creates a mock and opens it", async () => {
     vi.mocked(api.saveMock).mockResolvedValue(listed()[0]!);
     render(<MocksPanel />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "New mock in My API" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add a mock to My API" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "New mock" }));
     await vi.waitFor(() =>
       expect(useTabsStore.getState().tabs).toHaveLength(1),
     );
@@ -70,9 +72,7 @@ describe("MocksPanel", () => {
     vi.mocked(api.startMock).mockResolvedValue("http://127.0.0.1:1");
     vi.mocked(api.deleteMock).mockResolvedValue(null);
     render(<MocksPanel />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Start Users" }),
-    );
+    await userEvent.click(await screen.findByRole("switch", { name: "Run Users" }));
     expect(api.startMock).toHaveBeenCalledWith("c1", "users.mock.yaml");
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Actions for Users" }),
@@ -101,9 +101,8 @@ describe("MocksPanel", () => {
       name: "My API mock",
     });
     render(<MocksPanel />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Mock from the requests of My API" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add a mock to My API" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "From the collection's requests" }));
     await vi.waitFor(() =>
       expect(useTabsStore.getState().tabs).toHaveLength(1),
     );
@@ -120,9 +119,8 @@ describe("MocksPanel", () => {
       message: "No requests to mock.",
     });
     render(<MocksPanel />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Mock from the requests of My API" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add a mock to My API" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "From the collection's requests" }));
     await vi.waitFor(() =>
       expect(useToastStore.getState().toasts).toHaveLength(1),
     );
@@ -134,12 +132,8 @@ describe("MocksPanel", () => {
       notes: ["A rule was left out."],
     });
     render(<MocksPanel />);
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Import a mock into My API" }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Mockers file…" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add a mock to My API" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Mockers file…" }));
     await vi.waitFor(() =>
       expect(useTabsStore.getState().tabs).toHaveLength(1),
     );
@@ -152,12 +146,8 @@ describe("MocksPanel", () => {
   it("does nothing when the file dialog is cancelled", async () => {
     vi.mocked(api.importMock).mockResolvedValue(null);
     render(<MocksPanel />);
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Import a mock into My API" }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "OpenAPI file…" }),
-    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add a mock to My API" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "OpenAPI file…" }));
     await vi.waitFor(() => expect(api.importMock).toHaveBeenCalled());
     expect(api.importMock).toHaveBeenCalledWith("c1", "openapi");
     expect(useTabsStore.getState().tabs).toHaveLength(0);
@@ -183,5 +173,21 @@ describe("MocksPanel", () => {
     expect(useToastStore.getState().toasts[0]?.message).toMatch(
       /users\.mockers\.json.*WebSocket route/,
     );
+  });
+
+  it("shows where each server listens and what state it is in", async () => {
+    render(<MocksPanel />);
+    expect(await screen.findByText("any free port · stopped")).toBeVisible();
+  });
+
+  it("lists the routes and buckets of the open mock", async () => {
+    vi.mocked(api.readMock).mockResolvedValue({ name: "Users", routes: [{ ...newRoute(), id: "r1", endpoint: "users" }], data: [{ id: "b", name: "people", value: "[1,2]" }] });
+    useTabsStore.getState().openMock("c1", "users.mock.yaml", "Users");
+    await useMockDraftStore.getState().load("c1", "users.mock.yaml");
+    render(<MocksPanel />);
+    expect(screen.getByRole("heading", { name: "Routes 1" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "GET /users" })).toHaveAttribute("aria-current", "true");
+    await userEvent.click(screen.getByRole("button", { name: "people, 2 items" }));
+    expect(useMockDraftStore.getState().entries["c1/users.mock.yaml"]?.view).toBe("data");
   });
 });

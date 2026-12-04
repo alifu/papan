@@ -1,27 +1,19 @@
 import { useEffect, useState } from "react";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Button } from "../../ui/Button";
-import { Tabs } from "../../ui/Tabs";
 import { reportError, showToast } from "../../ui/toastStore";
 import { copyText } from "../response/clipboard";
 import * as api from "./api";
 import { DataEditor } from "./DataEditor";
 import { FallbackEditor } from "./FallbackEditor";
+import { LiveLog } from "./LiveLog";
+import { isDirty, useMockDraftStore, type DraftEntry } from "./mockDraftStore";
+import { MockHeader } from "./MockHeader";
 import { MockLog } from "./MockLog";
+import { draftProblem, replaceAt, routeFromRequest, type MEnv } from "./mockModel";
 import { MockSettings } from "./MockSettings";
-import {
-  draftProblem,
-  endpointLabel,
-  newDataRoute,
-  newWsRoute,
-  newRoute,
-  newBucket,
-  removeAt,
-  replaceAt,
-  routeFromRequest,
-  normalizeMock,
-  type MEnv,
-} from "./mockModel";
+import { StartFailure, UnreadableMock } from "./MockStates";
+import { addressText, serverState } from "./mockState";
 import { mockKey, useMockStore } from "./mockStore";
 import { RouteEditor } from "./RouteEditor";
 import "./mocks.css";
@@ -35,54 +27,27 @@ export interface MockTabProps {
   readonly tabId: string;
 }
 
-export function MockTab({ collectionId, file, tabId }: MockTabProps) {
-  const [draft, setDraft] = useState<MEnv | null>(null);
-  const [saved, setSaved] = useState<MEnv | null>(null);
-  const [selected, setSelected] = useState(0);
-  const [view, setView] = useState("design");
-  const summary = useMockStore((s) =>
-    (s.byCollection[collectionId] ?? NO_MOCKS).find((m) => m.file === file),
-  );
-  const entries = useMockStore(
-    (s) => s.logs[mockKey(collectionId, file)] ?? NO_ENTRIES,
-  );
-  const store = useMockStore.getState();
+const withPrefix = (url: string, prefix: string): string => {
+  const trimmed = prefix.replace(/^\/+|\/+$/g, "");
+  return trimmed ? `${url}/${trimmed}` : url;
+};
 
-  useEffect(() => {
-    let current = true;
-    api
-      .readMock(collectionId, file)
-      .then((mock) => {
-        if (!current) return;
-        const normal = normalizeMock(mock);
-        setDraft(normal);
-        setSaved(normal);
-      })
-      .catch(reportError);
-    void useMockStore.getState().load(collectionId);
-    void useMockStore.getState().loadLog(collectionId, file);
-    return () => {
-      current = false;
-    };
-  }, [collectionId, file]);
-
-  if (!draft) return <p className="empty-text">Loading…</p>;
-  const running = summary?.running ?? false;
-  const url = summary?.url ?? null;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  const problem = draftProblem(draft);
-  const route = draft.routes[selected];
+/** Saves, starts and stops the open mock. */
+function useMockCommands({ collectionId, file, tabId }: MockTabProps, entry: DraftEntry | undefined) {
+  const key = mockKey(collectionId, file);
 
   const save = async (): Promise<boolean> => {
+    if (!entry) return false;
+    const problem = draftProblem(entry.draft);
     if (problem) {
       showToast({ kind: "error", message: problem });
       return false;
     }
     try {
-      await api.saveMock(collectionId, file, draft);
-      setSaved(draft);
-      useTabsStore.getState().retitleTab(tabId, draft.name);
-      await store.load(collectionId);
+      await api.saveMock(collectionId, file, entry.draft);
+      useMockDraftStore.getState().markSaved(key, entry.draft);
+      useTabsStore.getState().retitleTab(tabId, entry.draft.name);
+      await useMockStore.getState().load(collectionId);
       return true;
     } catch (err) {
       reportError(err);
@@ -90,11 +55,47 @@ export function MockTab({ collectionId, file, tabId }: MockTabProps) {
     }
   };
 
-  const toggle = async () => {
-    if (running) return store.stop(collectionId, file);
-    if (dirty && !(await save())) return;
-    await store.start(collectionId, file);
+  const toggle = async (running: boolean) => {
+    if (running) return useMockStore.getState().stop(collectionId, file);
+    if (entry && isDirty(entry) && !(await save())) return;
+    await useMockStore.getState().start(collectionId, file);
   };
+
+  return { save, toggle };
+}
+
+export function MockTab(props: MockTabProps) {
+  const { collectionId, file } = props;
+  const key = mockKey(collectionId, file);
+  const entry = useMockDraftStore((s) => s.entries[key]);
+  const failure = useMockDraftStore((s) => s.failures[key]);
+  const summary = useMockStore((s) => (s.byCollection[collectionId] ?? NO_MOCKS).find((m) => m.file === file));
+  const starting = useMockStore((s) => s.starting[key] ?? false);
+  const startError = useMockStore((s) => s.startErrors[key]);
+  const entries = useMockStore((s) => s.logs[key] ?? NO_ENTRIES);
+  const [openHit, setOpenHit] = useState<number | null>(null);
+  const [focusPort, setFocusPort] = useState(false);
+  const commands = useMockCommands(props, entry);
+
+  useEffect(() => {
+    void useMockDraftStore.getState().load(collectionId, file);
+    void useMockStore.getState().load(collectionId);
+    void useMockStore.getState().loadLog(collectionId, file);
+  }, [collectionId, file]);
+
+  if (!entry) {
+    if (failure) return <UnreadableMock message={failure} onRetry={() => void useMockDraftStore.getState().load(collectionId, file)} />;
+    return <p className="empty-text">Loading…</p>;
+  }
+
+  const store = useMockDraftStore.getState();
+  const { draft, selected, view } = entry;
+  const edit = (next: MEnv) => store.edit(key, next);
+  const route = draft.routes[selected];
+  const state = summary ? serverState(summary, starting, startError) : { kind: "stopped" as const, word: "stopped" };
+  const url = summary?.url ? withPrefix(summary.url, draft.prefix) : null;
+  const dirty = isDirty(entry);
+  const running = state.kind === "running";
 
   const copyUrl = async () => {
     if (!url) return;
@@ -106,161 +107,90 @@ export function MockTab({ collectionId, file, tabId }: MockTabProps) {
     }
   };
 
-  const setRoute = (next: typeof route) =>
-    next &&
-    setDraft({
-      ...draft,
-      routes: [...replaceAt(draft.routes, selected, next)],
-    });
-
-  const addRoute = () => {
-    setDraft({ ...draft, routes: [...draft.routes, newRoute()] });
-    setSelected(draft.routes.length);
-  };
-
-  const addDataRoute = () => {
-    const bucket = draft.data[0] ?? newBucket("users");
-    const data = draft.data.length === 0 ? [bucket] : draft.data;
-    setDraft({
-      ...draft,
-      data,
-      routes: [...draft.routes, newDataRoute(bucket.id)],
-    });
-    setSelected(draft.routes.length);
-  };
-
-  const addWsRoute = () => {
-    setDraft({ ...draft, routes: [...draft.routes, newWsRoute()] });
-    setSelected(draft.routes.length);
-  };
-
-  const removeRoute = () => {
-    setDraft({ ...draft, routes: [...removeAt(draft.routes, selected)] });
-    setSelected(Math.max(0, selected - 1));
+  const openLog = (id: number | null) => {
+    setOpenHit(id);
+    store.show(key, "log");
   };
 
   return (
     <div className="mock-tab">
-      <div className="mock-head">
-        <h1>{draft.name}</h1>
-        <span>{running ? "Running" : "Stopped"}</span>
-        <Button
-          icon={running ? "stop" : "play"}
-          label={running ? "Stop" : "Start"}
-          onClick={() => void toggle()}
+      <MockHeader
+        name={draft.name}
+        state={state}
+        url={url}
+        address={summary ? addressText(summary) : ""}
+        latency={draft.latency_ms}
+        view={view}
+        dirty={dirty}
+        onLatency={(latency_ms) => edit({ ...draft, latency_ms })}
+        onView={(next) => {
+          setOpenHit(null);
+          setFocusPort(false);
+          store.show(key, next);
+        }}
+        onCopy={() => void copyUrl()}
+        onSave={() => void commands.save()}
+        onToggle={() => void commands.toggle(running)}
+      />
+      {running && dirty ? <p className="mock-hint">Unsaved changes: saving restarts the mock.</p> : null}
+      {state.kind === "failed" && startError ? (
+        <StartFailure
+          message={startError}
+          onChangePort={() => {
+            setFocusPort(true);
+            store.show(key, "settings");
+          }}
         />
-        <Button label="Save" disabled={!dirty} onClick={() => void save()} />
-        {url ? (
-          <>
-            <code className="mock-url">
-              {url}
-              {draft.prefix ? `/${draft.prefix.replace(/^\/+|\/+$/g, "")}` : ""}
-            </code>
-            <Button label="Copy URL" onClick={() => void copyUrl()} />
-          </>
-        ) : null}
-        {running && dirty ? (
-          <small>Unsaved changes: saving restarts the mock.</small>
-        ) : null}
-      </div>
-      <Tabs
-        label="Mock sections"
-        tabs={[
-          { id: "design", label: "Routes" },
-          { id: "data", label: "Data", count: draft.data.length },
-          { id: "log", label: "Log", count: entries.length },
-        ]}
-        selectedId={view}
-        onSelect={setView}
-      >
-        {view === "data" ? (
+      ) : null}
+      {view === "settings" ? (
+        <div className="mock-page">
+          <MockSettings mock={draft} onChange={edit} focusPort={focusPort} />
+          <FallbackEditor fallback={draft.fallback} onChange={(fallback) => edit({ ...draft, fallback })} />
+        </div>
+      ) : view === "data" ? (
+        <div className="mock-page">
           <DataEditor
             buckets={draft.data}
-            inUse={
-              new Set(
-                draft.routes
-                  .filter((r) => r.kind === "crud")
-                  .map((r) => r.bucket),
-              )
-            }
-            onChange={(data) => setDraft({ ...draft, data })}
+            inUse={new Set(draft.routes.filter((r) => r.kind === "crud").map((r) => r.bucket))}
+            onChange={(data) => edit({ ...draft, data })}
           />
-        ) : view === "log" ? (
+        </div>
+      ) : view === "log" ? (
+        <div className="mock-page">
           <MockLog
             entries={entries}
-            onClear={() => void store.clearLog(collectionId, file)}
-            onCreateRoute={(entry) => {
-              setDraft({
-                ...draft,
-                routes: [
-                  ...draft.routes,
-                  routeFromRequest(entry, draft.prefix),
-                ],
-              });
-              setSelected(draft.routes.length);
-              setView("design");
+            initialOpenId={openHit}
+            onClear={() => void useMockStore.getState().clearLog(collectionId, file)}
+            onCreateRoute={(logged) => {
+              edit({ ...draft, routes: [...draft.routes, routeFromRequest(logged, draft.prefix)] });
+              store.select(key, draft.routes.length);
             }}
           />
-        ) : (
-          <>
-            <MockSettings mock={draft} onChange={setDraft} />
-            <div className="mock-routes">
-              <ul aria-label="Routes" className="mock-route-list">
-                {draft.routes.map((r, index) => (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      className={
-                        index === selected
-                          ? "mock-route-item mock-route-active"
-                          : "mock-route-item"
-                      }
-                      aria-current={index === selected}
-                      onClick={() => setSelected(index)}
-                    >
-                      {endpointLabel(r)}
-                      {r.enabled ? "" : " (off)"}
-                    </button>
-                  </li>
-                ))}
-                <li>
-                  <Button icon="plus" label="Add route" onClick={addRoute} />
-                </li>
-                <li>
-                  <Button
-                    icon="plus"
-                    label="Add data route"
-                    onClick={addDataRoute}
-                  />
-                </li>
-                <li>
-                  <Button
-                    icon="plus"
-                    label="Add WebSocket route"
-                    onClick={addWsRoute}
-                  />
-                </li>
-              </ul>
-              {route ? (
-                <div className="mock-route-pane">
-                  <RouteEditor
-                    route={route}
-                    buckets={draft.data}
-                    onChange={setRoute}
-                  />
-                  <Button label="Delete route" onClick={removeRoute} />
-                </div>
-              ) : (
-                <p className="empty-text">Add a route to start.</p>
-              )}
-            </div>
-            <FallbackEditor
-              fallback={draft.fallback}
-              onChange={(fallback) => setDraft({ ...draft, fallback })}
+        </div>
+      ) : (
+        <>
+          {route ? (
+            <RouteEditor
+              key={route.id}
+              route={route}
+              buckets={draft.data}
+              response={entry.response}
+              onSelectResponse={(index) => store.selectResponse(key, index)}
+              onChange={(next) => edit({ ...draft, routes: replaceAt(draft.routes, selected, next) })}
+              onDelete={() => store.removeRoute(key, selected)}
             />
-          </>
-        )}
-      </Tabs>
+          ) : (
+            <div className="empty-state mock-no-route">
+              <h2>No routes yet</h2>
+              <p>A route answers one method and path.</p>
+              <div className="empty-actions">
+                <Button label="Add a route" onClick={() => store.addRoute(key, "http")} />
+              </div>
+            </div>
+          )}
+          <LiveLog entries={entries} running={running} onOpen={openLog} />
+        </>
+      )}
     </div>
   );
 }

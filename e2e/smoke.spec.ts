@@ -96,7 +96,7 @@ test.describe("shell destinations", () => {
     }
     await expect(page.getByRole("tab", { name: "Welcome" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+2");
-    await expect(page.getByRole("tabpanel")).toContainText("Select a mock server");
+    await expect(page.getByRole("tabpanel")).toContainText("No mock servers yet");
     await rail.getByRole("button", { name: "Environments" }).click();
     await expect(page.getByRole("dialog", { name: "Variables" })).toBeVisible();
   });

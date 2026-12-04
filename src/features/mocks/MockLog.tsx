@@ -6,12 +6,14 @@ export interface MockLogProps {
   readonly entries: readonly MockLogEntry[];
   readonly onClear: () => void;
   readonly onCreateRoute: (entry: MockLogEntry) => void;
+  /** The entry to show on arrival. */
+  readonly initialOpenId?: number | null;
 }
 
 const time = (ms: number): string => new Date(ms).toLocaleTimeString();
 
-export function MockLog({ entries, onClear, onCreateRoute }: MockLogProps) {
-  const [openId, setOpenId] = useState<number | null>(null);
+export function MockLog({ entries, onClear, onCreateRoute, initialOpenId = null }: MockLogProps) {
+  const [openId, setOpenId] = useState<number | null>(initialOpenId);
   const open = entries.find((e) => e.id === openId);
   return (
     <div className="mock-log">

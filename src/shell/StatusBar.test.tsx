@@ -59,6 +59,17 @@ describe("StatusBar", () => {
     expect(lastTab()?.mock).toEqual({ collectionId: "c1", file: "shop.mock.yaml" });
   });
 
+  it("names a mock that is starting or could not start", () => {
+    useMockStore.setState({
+      byCollection: { c1: [{ ...mock, running: false, url: null }, { ...mock, file: "b", name: "B", running: false, url: null }] },
+      starting: { [`c1/${mock.file}`]: true },
+      startErrors: { "c1/b": "Port 1 is already in use." },
+    });
+    render(<StatusBar />);
+    expect(screen.getByRole("button", { name: "Mock · Shop starting" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Mock · B failed" })).toBeVisible();
+  });
+
   it("jumps to a running listener", async () => {
     useWebhookStore.setState({ listeners: [listener] });
     render(<StatusBar />);

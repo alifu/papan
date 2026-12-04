@@ -1,4 +1,5 @@
-import { useMockStore } from "../features/mocks/mockStore";
+import { serverState } from "../features/mocks/mockState";
+import { mockKey, useMockStore } from "../features/mocks/mockStore";
 import { useWebhookStore } from "../features/webhooks/webhookStore";
 import { Icon } from "../ui/icons";
 import { useDialogsStore } from "./dialogsStore";
@@ -13,23 +14,29 @@ const captures = (count: number): string => (count === 1 ? "1 capture" : `${coun
 function Services() {
   const byCollection = useMockStore((s) => s.byCollection);
   const listeners = useWebhookStore((s) => s.listeners);
+  const starting = useMockStore((s) => s.starting);
+  const startErrors = useMockStore((s) => s.startErrors);
   const mocks = Object.entries(byCollection).flatMap(([collectionId, list]) =>
-    list.filter((m) => m.running).map((mock) => ({ collectionId, mock })),
+    list.flatMap((mock) => {
+      const key = mockKey(collectionId, mock.file);
+      const state = serverState(mock, starting[key] ?? false, startErrors[key]);
+      return state.kind === "stopped" || state.kind === "unreadable" ? [] : [{ collectionId, mock, state }];
+    }),
   );
   const listening = listeners.filter((l) => l.running);
 
   if (mocks.length === 0 && listening.length === 0) return <span role="status">Ready</span>;
   return (
     <>
-      {mocks.map(({ collectionId, mock }) => (
+      {mocks.map(({ collectionId, mock, state }) => (
         <button
           key={`${collectionId}/${mock.file}`}
           type="button"
-          className="statusbar-item"
+          className={`statusbar-item statusbar-item-${state.kind}`}
           onClick={() => useTabsStore.getState().openMock(collectionId, mock.file, mock.name)}
         >
           <span className="status-dot" aria-hidden="true" />
-          {`Mock · ${mock.name} :${portOf(mock.url, mock.port)}`}
+          {`Mock · ${mock.name} ${state.kind === "running" ? `:${portOf(mock.url, mock.port)}` : state.kind}`}
         </button>
       ))}
       {listening.map(({ config, url, captured }) => (
