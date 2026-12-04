@@ -6,7 +6,6 @@ import { readSystemTheme, resolveTheme, useThemeStore } from "./theme/themeStore
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "@fontsource-variable/atkinson-hyperlegible-mono";
 import "./theme/tokens.css";
-import "./theme/legacy.css";
 import "./theme/base.css";
 import "./ui/ui.css";
 import "./shell/shell.css";

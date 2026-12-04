@@ -1,5 +1,6 @@
 import { serverState } from "../features/mocks/mockState";
 import { mockKey, useMockStore } from "../features/mocks/mockStore";
+import { listenerState } from "../features/webhooks/listenerState";
 import { useWebhookStore } from "../features/webhooks/webhookStore";
 import { Icon } from "../ui/icons";
 import { useDialogsStore } from "./dialogsStore";
@@ -23,9 +24,11 @@ function Services() {
       return state.kind === "stopped" || state.kind === "unreadable" ? [] : [{ collectionId, mock, state }];
     }),
   );
+  const listenerErrors = useWebhookStore((s) => s.startErrors);
   const listening = listeners.filter((l) => l.running);
+  const failed = listeners.filter((l) => listenerState(l, listenerErrors[l.config.id]).kind === "failed");
 
-  if (mocks.length === 0 && listening.length === 0) return <span role="status">Ready</span>;
+  if (mocks.length === 0 && listening.length === 0 && failed.length === 0) return <span role="status">Ready</span>;
   return (
     <>
       {mocks.map(({ collectionId, mock, state }) => (
@@ -37,6 +40,17 @@ function Services() {
         >
           <span className="status-dot" aria-hidden="true" />
           {`Mock · ${mock.name} ${state.kind === "running" ? `:${portOf(mock.url, mock.port)}` : state.kind}`}
+        </button>
+      ))}
+      {failed.map(({ config }) => (
+        <button
+          key={config.id}
+          type="button"
+          className="statusbar-item statusbar-item-failed"
+          onClick={() => useTabsStore.getState().openWebhook(config.id, config.name)}
+        >
+          <span className="status-dot" aria-hidden="true" />
+          {`${config.name} failed`}
         </button>
       ))}
       {listening.map(({ config, url, captured }) => (

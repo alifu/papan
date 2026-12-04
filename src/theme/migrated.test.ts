@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/** Modules already moved to the new token names; each screen of phase 4 adds its own. */
-const MIGRATED = ["collections", "curl", "environments", "graphql", "grpc", "history", "mocks", "request", "response", "scratch", "soap", "ws"];
+/** The old token names are gone; no module may bring them back. */
+const MIGRATED = ["collections", "curl", "environments", "graphql", "grpc", "history", "journeys", "mocks", "request", "response", "scratch", "soap", "webhooks", "ws"];
 const LEGACY = /var\(--(color|syntax|timing|button|header|toolbar)-[\w-]+|var\(--font-family/g;
 
 const filesOf = (feature: string) =>

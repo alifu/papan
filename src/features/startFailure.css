@@ -1,0 +1,22 @@
+.start-failure {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  background: var(--bg-input);
+  border: 1px solid var(--status-error);
+  border-radius: 10px;
+}
+
+.start-failure p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+}
+
+.start-failure-actions {
+  display: flex;
+  gap: 8px;
+}

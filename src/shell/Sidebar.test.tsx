@@ -44,7 +44,7 @@ describe("Sidebar", () => {
   it.each([
     ["mocks", "Mock servers"],
     ["journeys", "Journeys"],
-    ["webhooks", "Webhooks"],
+    ["webhooks", "Listeners"],
   ] as const)("shows the %s sidebar", (module, heading) => {
     useLayoutStore.setState({ activeModule: module });
     render(<Sidebar />);

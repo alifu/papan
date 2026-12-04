@@ -89,7 +89,7 @@ test.describe("shell destinations", () => {
 
   test("every rail button reaches its destination, by click and by shortcut", async ({ page }) => {
     const rail = page.getByRole("navigation", { name: "Modules" });
-    for (const [name, title] of [["Mocks", "Mock servers"], ["Journeys", "Journeys"], ["Webhooks", "Webhooks"], ["Requests", "Collections"]]) {
+    for (const [name, title] of [["Mocks", "Mock servers"], ["Journeys", "Journeys"], ["Webhooks", "Listeners"], ["Requests", "Collections"]]) {
       await rail.getByRole("button", { name }).click();
       await expect(rail.getByRole("button", { name })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible();
@@ -112,7 +112,7 @@ test.describe("shell destinations", () => {
     await expect(page.getByRole("tab", { name: "Untitled" })).toBeVisible();
     await page.getByRole("button", { name: "Webhooks" }).click();
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Webhooks", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Listeners", level: 2 })).toBeVisible();
     await page.getByRole("button", { name: "Requests" }).click();
     await expect(page.getByRole("tab", { name: "Untitled" })).toHaveAttribute("aria-selected", "true");
   });

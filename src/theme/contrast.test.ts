@@ -4,7 +4,6 @@ import { THEME_MODES } from "./themeStore";
 
 // Vitest blanks CSS module imports (even ?raw), so read the files directly (vitest runs from the repo root).
 const tokensCss = readFileSync("src/theme/tokens.css", "utf8");
-const legacyCss = readFileSync("src/theme/legacy.css", "utf8");
 
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_NON_TEXT_CONTRAST = 3;
@@ -78,22 +77,12 @@ const TOGGLE_PAIRS = [
   ["--toggle-knob-off", "--toggle-off"],
 ] as const;
 
-/** Names the not-yet-migrated modules still use; removed together with legacy.css. */
-const LEGACY_PAIRS: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ["--color-text", ["--color-content-bg", "--button-hover-bg"]],
-  ["--color-text-muted", ["--color-content-bg", "--button-hover-bg", "--color-selected-bg"]],
-  ["--color-selected-text", ["--color-selected-bg"]],
-  ["--color-error-text", ["--color-content-bg"]],
-  ["--syntax-string", ["--color-content-bg"]],
-];
-
 const cross = (pairs: ReadonlyArray<readonly [string, readonly string[]]>) =>
   pairs.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const));
 
 const TEXT_PAIRS = [
   ...cross(FOREGROUNDS.map((fg) => [fg, SURFACES] as const)),
   ...cross([["--accent-on", ["--accent-default", "--accent-hover"]]]),
-  ...cross(LEGACY_PAIRS),
 ];
 
 const SHIPPED_THEMES = THEME_MODES.filter((mode) => mode !== "system");
@@ -103,7 +92,6 @@ const SELECTORS: Readonly<Record<string, string>> = {
 };
 
 const themes = SHIPPED_THEMES.map((name) => [name, parseTokens(tokensCss, SELECTORS[name])] as const);
-const legacy = parseTokens(legacyCss, ":root {");
 
 describe("theme tokens", () => {
   it("define the same token names in every shipped theme", () => {
@@ -117,9 +105,7 @@ describe("theme tokens", () => {
     expect(declared.sort()).toEqual([...SHIPPED_THEMES].sort());
   });
 
-  describe.each(themes)("%s contrast", (_name, themeTokens) => {
-    const tokens = { ...themeTokens, ...legacy };
-
+  describe.each(themes)("%s contrast", (_name, tokens) => {
     it.each(TEXT_PAIRS)("%s on %s meets AA", (fg, bg) => {
       expect(contrast(resolveColor(tokens, fg), resolveColor(tokens, bg))).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
     });

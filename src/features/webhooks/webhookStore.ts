@@ -7,9 +7,11 @@ import type {
   WebhookListener,
   WebhookStopped,
 } from "../../ipc/bindings";
+import { toUserMessage } from "../../ipc/errors";
 import { useTabsStore } from "../../shell/tabsStore";
 import { reportError, showToast } from "../../ui/toastStore";
 import { scratchLocation } from "../locations";
+import { portInUse } from "../portInUse";
 import { useScratchStore } from "../scratch/scratchStore";
 import * as api from "./api";
 import { DEFAULT_CONFIG, MAX_CAPTURES_LIMIT, MAX_LISTENERS } from "./schema";
@@ -18,6 +20,11 @@ export interface WebhookState {
   readonly listeners: readonly WebhookListener[];
   /** Newest first. */
   readonly captures: Readonly<Record<string, readonly CaptureSummary[]>>;
+  /** Why the last start of a listener failed. */
+  readonly startErrors: Readonly<Record<string, string>>;
+  /** Ids of captures that arrived and have not been looked at. */
+  readonly fresh: Readonly<Record<string, readonly string[]>>;
+  markSeen: (id: string, captureId: string) => void;
   load: () => Promise<void>;
   create: () => Promise<WebhookListener | null>;
   save: (config: WebhookConfig) => Promise<boolean>;
@@ -32,6 +39,9 @@ export interface WebhookState {
   handleStopped: (event: WebhookStopped) => void;
   subscribe: () => Promise<() => void>;
 }
+
+const omit = <T,>(record: Readonly<Record<string, T>>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
 const idOf = (listener: WebhookListener): string => listener.config.id;
 
@@ -72,6 +82,12 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
   return {
     listeners: [],
     captures: {},
+    startErrors: {},
+    fresh: {},
+    markSeen: (id, captureId) => {
+      const unseen = get().fresh[id] ?? [];
+      if (unseen.includes(captureId)) set({ fresh: { ...get().fresh, [id]: unseen.filter((c) => c !== captureId) } });
+    },
     load: async () => {
       const listeners = await attempt(api.listWebhooks);
       if (listeners) set({ listeners });
@@ -92,6 +108,7 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
         return false;
       }
       replaceListener(listener);
+      set({ startErrors: omit(get().startErrors, config.id) });
       useTabsStore.getState().retitleWebhook(config.id, listener.config.name);
       return true;
     },
@@ -105,10 +122,18 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
       return true;
     },
     start: async (id) => {
-      const listener = await attempt(() => api.startWebhook(id));
-      if (listener) replaceListener(listener);
+      set({ startErrors: omit(get().startErrors, id) });
+      try {
+        replaceListener(await api.startWebhook(id));
+      } catch (err) {
+        const message = toUserMessage(err);
+        set({ startErrors: { ...get().startErrors, [id]: message } });
+        // A taken port is explained on the card and in the tab; anything else also gets a toast.
+        if (portInUse(message) === null) reportError(err);
+      }
     },
     stop: async (id) => {
+      set({ startErrors: omit(get().startErrors, id) });
       if (await succeeded(() => api.stopWebhook(id))) {
         set({ listeners: patchListener(get().listeners, id, { running: false, url: null }) });
       }
@@ -121,6 +146,7 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
       if (await succeeded(() => api.clearCaptures(id))) {
         set({
           captures: { ...get().captures, [id]: [] },
+          fresh: { ...get().fresh, [id]: [] },
           listeners: patchListener(get().listeners, id, { captured: 0, unmatched: 0 }),
         });
       }
@@ -141,6 +167,7 @@ export const useWebhookStore = create<WebhookState>()((set, get) => {
       const limit = listener?.config.max_captures ?? MAX_CAPTURES_LIMIT;
       set({
         captures: { ...get().captures, [listener_id]: [capture, ...current].slice(0, limit) },
+        fresh: { ...get().fresh, [listener_id]: [capture.id, ...(get().fresh[listener_id] ?? [])].slice(0, limit) },
         listeners: listener
           ? patchListener(get().listeners, listener_id, { captured: listener.captured + 1 })
           : get().listeners,

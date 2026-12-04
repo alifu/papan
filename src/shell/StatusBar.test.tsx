@@ -70,6 +70,13 @@ describe("StatusBar", () => {
     expect(screen.getByRole("button", { name: "Mock · B failed" })).toBeVisible();
   });
 
+  it("names a listener that could not start", () => {
+    const idle = { ...(listener as object), running: false, url: null } as never;
+    useWebhookStore.setState({ listeners: [idle], startErrors: { w1: "Port 1 is already in use." } });
+    render(<StatusBar />);
+    expect(screen.getByRole("button", { name: "hooks failed" })).toBeVisible();
+  });
+
   it("jumps to a running listener", async () => {
     useWebhookStore.setState({ listeners: [listener] });
     render(<StatusBar />);

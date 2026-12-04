@@ -174,3 +174,39 @@ describe("webhookStore", () => {
     expect(off).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("start failures and new captures", () => {
+  const summary = (id: string) => ({ id, at_ms: 0, method: "POST", path: "/h", size: 1, content_type: "" });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useWebhookStore.setState({ listeners: [], captures: {}, startErrors: {}, fresh: {} });
+    useToastStore.setState({ toasts: [] });
+  });
+
+  it("remembers a taken port without a toast, until stopped", async () => {
+    vi.mocked(api.startWebhook).mockRejectedValue({ code: "invalid_input", message: "Port 1 is already in use. Choose another." });
+    await useWebhookStore.getState().start("a");
+    expect(useWebhookStore.getState().startErrors.a).toMatch(/Port 1/);
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+    vi.mocked(api.stopWebhook).mockResolvedValue(null);
+    await useWebhookStore.getState().stop("a");
+    expect(useWebhookStore.getState().startErrors.a).toBeUndefined();
+  });
+
+  it("toasts any other failure", async () => {
+    vi.mocked(api.startWebhook).mockRejectedValue({ code: "internal", message: "Could not start." });
+    await useWebhookStore.getState().start("a");
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
+
+  it("marks a new capture until it is seen or cleared", async () => {
+    useWebhookStore.getState().handleCaptured({ listener_id: "a", capture: summary("c1") });
+    useWebhookStore.getState().handleCaptured({ listener_id: "a", capture: summary("c2") });
+    useWebhookStore.getState().markSeen("a", "c1");
+    expect(useWebhookStore.getState().fresh.a).toEqual(["c2"]);
+    vi.mocked(api.clearCaptures).mockResolvedValue(null);
+    await useWebhookStore.getState().clearCaptures("a");
+    expect(useWebhookStore.getState().fresh.a).toEqual([]);
+  });
+});

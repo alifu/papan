@@ -12,7 +12,8 @@ import { MockHeader } from "./MockHeader";
 import { MockLog } from "./MockLog";
 import { draftProblem, replaceAt, routeFromRequest, type MEnv } from "./mockModel";
 import { MockSettings } from "./MockSettings";
-import { StartFailure, UnreadableMock } from "./MockStates";
+import { StartFailure } from "../StartFailure";
+import { UnreadableMock } from "./MockStates";
 import { addressText, serverState } from "./mockState";
 import { mockKey, useMockStore } from "./mockStore";
 import { RouteEditor } from "./RouteEditor";
@@ -135,6 +136,7 @@ export function MockTab(props: MockTabProps) {
       {running && dirty ? <p className="mock-hint">Unsaved changes: saving restarts the mock.</p> : null}
       {state.kind === "failed" && startError ? (
         <StartFailure
+          subject="server"
           message={startError}
           onChangePort={() => {
             setFocusPort(true);

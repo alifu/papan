@@ -5,6 +5,7 @@ import { JourneyTab } from "../features/journeys/JourneyTab";
 import { NoMock } from "../features/mocks/MockStates";
 import { MockTab } from "../features/mocks/MockTab";
 import { RequestEditor } from "../features/request/RequestEditor";
+import { NoListener } from "../features/webhooks/WebhookStates";
 import { WebhookTab } from "../features/webhooks/WebhookTab";
 import { Button } from "../ui/Button";
 import { shortcutLabel } from "../ui/platform";
@@ -92,7 +93,7 @@ export function TabPanel() {
     const { emptyText } = MODULE_META[module];
     return (
       <div role="tabpanel" id={TAB_PANEL_ID} aria-label={emptyText} className="tabpanel">
-        {module === "requests" ? <NoRequest /> : module === "mocks" ? <NoMock /> : <p className="empty-text">{emptyText}</p>}
+        {module === "requests" ? <NoRequest /> : module === "mocks" ? <NoMock /> : module === "webhooks" ? <NoListener /> : <p className="empty-text">{emptyText}</p>}
       </div>
     );
   }

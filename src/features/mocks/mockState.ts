@@ -1,8 +1,9 @@
 import type { KeyValue, MockSummary } from "../../ipc/bindings";
+import { portInUse } from "../portInUse";
 import { OPERATORS, NO_VALUE_OPERATORS, type MResponse, type MRule } from "./mockModel";
 
-/** The backend's wording for a taken port (`mock/server.rs`). */
-const PORT_IN_USE = /^Port (\d+) is already in use/;
+export { portInUse };
+
 const CONTENT_TYPE = "content-type";
 
 export type ServerKind = "running" | "starting" | "failed" | "stopped" | "unreadable";
@@ -11,11 +12,6 @@ export interface ServerState {
   readonly kind: ServerKind;
   readonly word: string;
 }
-
-export const portInUse = (message: string): number | null => {
-  const found = PORT_IN_USE.exec(message);
-  return found ? Number(found[1]) : null;
-};
 
 export function serverState(summary: MockSummary, starting: boolean, failure: string | undefined): ServerState {
   if (summary.error) return { kind: "unreadable", word: "cannot be read" };

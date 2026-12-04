@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { WebhookBind, WebhookListener } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
 import { ResponseEditor } from "./ResponseEditor";
@@ -8,8 +8,20 @@ import { useWebhookStore } from "./webhookStore";
 export const LAN_WARNING =
   "All interfaces: anyone on your network can send requests to this listener. Prefer loopback unless you need a device on your LAN.";
 
-export function ListenerEditor({ listener }: { readonly listener: WebhookListener }) {
+export interface ListenerEditorProps {
+  readonly listener: WebhookListener;
+  /** Puts the cursor in the port field (after a taken port). */
+  readonly focusPort?: boolean;
+}
+
+export function ListenerEditor({ listener, focusPort }: ListenerEditorProps) {
   const id = listener.config.id;
+  const port = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focusPort) return;
+    port.current?.focus();
+    port.current?.select();
+  }, [focusPort]);
   const [form, setForm] = useState<ListenerForm>(() => formFromConfig(listener.config));
   const [errors, setErrors] = useState<readonly string[]>([]);
   const patch = (next: Partial<ListenerForm>) => setForm((current) => ({ ...current, ...next }));
@@ -45,7 +57,7 @@ export function ListenerEditor({ listener }: { readonly listener: WebhookListene
       ) : null}
       <label>
         Port (0 for any free port)
-        <input value={form.port} inputMode="numeric" onChange={(e) => patch({ port: e.target.value })} />
+        <input ref={port} value={form.port} inputMode="numeric" onChange={(e) => patch({ port: e.target.value })} />
       </label>
       <label>
         Path

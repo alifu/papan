@@ -1,14 +1,16 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Capture, WebhookListener } from "../../ipc/bindings";
 import { useTabsStore } from "../../shell/tabsStore";
+import { copyText } from "../response/clipboard";
 import { CaptureDetail } from "./CaptureDetail";
 import { ListenerEditor } from "./ListenerEditor";
 import { DEFAULT_CONFIG } from "./schema";
 import { WebhookTab } from "./WebhookTab";
 import { WebhooksPanel } from "./WebhooksPanel";
 import * as api from "./api";
+import { NoListener } from "./WebhookStates";
 import { useWebhookStore } from "./webhookStore";
 
 vi.mock("./api");
@@ -35,7 +37,7 @@ const capture: Capture = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useWebhookStore.setState({ listeners: [], captures: {} });
+  useWebhookStore.setState({ listeners: [], captures: {}, startErrors: {}, fresh: {} });
   useTabsStore.setState(useTabsStore.getInitialState(), true);
   vi.mocked(api.listCaptures).mockResolvedValue([]);
   vi.mocked(api.readCapture).mockResolvedValue(capture);
@@ -47,22 +49,25 @@ describe("WebhooksPanel", () => {
     render(<WebhooksPanel />);
     expect(screen.getByText("No webhook listeners yet.")).toBeVisible();
 
-    await userEvent.click(screen.getByRole("button", { name: "New Listener" }));
+    await userEvent.click(screen.getByRole("button", { name: "New listener" }));
     await waitFor(() => expect(useTabsStore.getState().tabs[1]).toMatchObject({ kind: "webhook", webhookId: "a" }));
   });
 
-  it("lists state, toggles start and stop, and opens the tab on click", async () => {
+  it("shows address and count, starts and stops from the menu, and opens the tab on click", async () => {
     useWebhookStore.setState({ listeners: [listener({ captured: 3 })] });
     vi.mocked(api.startWebhook).mockResolvedValue(listener({ running: true, url: "http://127.0.0.1:9/hooks" }));
     render(<WebhooksPanel />);
     expect(screen.getByRole("img", { name: "Stopped" })).toBeVisible();
+    expect(screen.getByText("any port, /hooks")).toBeVisible();
     expect(screen.getByText("3")).toBeVisible();
+    expect(screen.getByText(/Captures stay in memory/)).toBeVisible();
 
-    await userEvent.click(screen.getByRole("button", { name: "Start Stripe" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Actions for Stripe" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Start" }));
     expect(await screen.findByRole("img", { name: "Running" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Stop Stripe" })).toBeVisible();
+    expect(screen.getByText(":9/hooks")).toBeVisible();
 
-    await userEvent.click(screen.getByRole("button", { name: /^Stripe/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Stripe, / }));
     expect(useTabsStore.getState().tabs.some((t) => t.webhookId === "a")).toBe(true);
   });
 });
@@ -109,9 +114,14 @@ describe("CaptureDetail", () => {
     });
     render(<CaptureDetail listener={listener({ running: true, url: "http://127.0.0.1:9/hooks" })} captureId="c1" />);
 
-    expect(await screen.findByText("Query: x=1")).toBeVisible();
+    expect(await screen.findByText("from 127.0.0.1:5")).toBeVisible();
+    expect(screen.getByLabelText("Capture body")).toHaveTextContent('"ok": true');
+    await userEvent.click(screen.getByRole("tab", { name: "Headers 1" }));
     expect(screen.getByText("X-Sig")).toBeVisible();
-    expect(screen.getByLabelText("Body")).toHaveTextContent('"ok": true');
+    await userEvent.click(screen.getByRole("tab", { name: "Query 1" }));
+    expect(screen.getByRole("rowheader", { name: "x" })).toBeVisible();
+    await userEvent.click(screen.getByRole("tab", { name: "Raw" }));
+    expect(screen.getByLabelText("Raw request")).toHaveTextContent("POST /hooks?x=1");
 
     await userEvent.click(screen.getByRole("button", { name: "Replay as new request" }));
     await waitFor(() => expect(api.replayCapture).toHaveBeenCalledWith("a", "c1"));
@@ -121,35 +131,119 @@ describe("CaptureDetail", () => {
   it("shows base64 for binary bodies and a note for truncated ones", async () => {
     vi.mocked(api.readCapture).mockResolvedValueOnce({ ...capture, body_text: null, body_base64: "AQID" });
     const { unmount } = render(<CaptureDetail listener={listener()} captureId="c1" />);
-    expect(await screen.findByLabelText("Body")).toHaveTextContent("AQID");
+    expect(await screen.findByLabelText("Capture body")).toHaveTextContent("AQID");
     unmount();
 
     vi.mocked(api.readCapture).mockResolvedValueOnce({ ...capture, body_text: null, truncated: true });
     render(<CaptureDetail listener={listener()} captureId="c1" />);
-    expect(await screen.findByLabelText("Body")).toHaveTextContent("exceeded the limit");
+    expect(await screen.findByLabelText("Capture body")).toHaveTextContent("exceeded the limit");
   });
 });
 
 describe("WebhookTab", () => {
-  it("shows url, tunnel hint, live captures and opens detail", async () => {
+  const running = () => listener({ running: true, url: "http://127.0.0.1:9123/hooks" });
+
+  it("shows url, tunnel hint, captures with the newest open, and settings", async () => {
     vi.mocked(api.listCaptures).mockResolvedValue([capture.summary]);
-    useWebhookStore.setState({
-      listeners: [listener({ running: true, url: "http://127.0.0.1:9123/hooks" })],
-    });
+    useWebhookStore.setState({ listeners: [running()] });
     render(<WebhookTab webhookId="a" />);
 
+    expect(screen.getByText("Listening")).toBeVisible();
     expect(screen.getByText("http://127.0.0.1:9123/hooks")).toBeVisible();
     expect(screen.getByText(/ngrok http 9123/)).toBeVisible();
-    const list = await screen.findByRole("list", { name: "Captured requests" });
-    await userEvent.click(within(list).getByRole("button", { name: /POST/ }));
+    await screen.findByRole("list", { name: "Captured requests" });
     expect(await screen.findByRole("region", { name: "Capture detail" })).toBeVisible();
 
-    await userEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("form", { name: "Listener settings" })).toBeVisible();
+  });
+
+  it("filters the captures", async () => {
+    vi.mocked(api.listCaptures).mockResolvedValue([capture.summary, { ...capture.summary, id: "c2", path: "/hooks/refund" }]);
+    useWebhookStore.setState({ listeners: [running()] });
+    render(<WebhookTab webhookId="a" />);
+    await screen.findByRole("list", { name: "Captured requests" });
+    await userEvent.click(screen.getByRole("button", { name: "Filter captures" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Filter captures" }), "refund");
+    expect(within(screen.getByRole("list", { name: "Captured requests" })).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("flags a capture that arrives while another is open", async () => {
+    vi.mocked(api.listCaptures).mockResolvedValue([capture.summary]);
+    useWebhookStore.setState({ listeners: [running()] });
+    render(<WebhookTab webhookId="a" />);
+    await screen.findByRole("region", { name: "Capture detail" });
+    act(() => useWebhookStore.getState().handleCaptured({ listener_id: "a", capture: { ...capture.summary, id: "c9", path: "/late" } }));
+    const row = screen.getByRole("button", { name: /\/late/ });
+    expect(row).toHaveTextContent("new");
+    await userEvent.click(row);
+    expect(row).not.toHaveTextContent("new");
+  });
+
+  it("waits for the first request, offering the URL", async () => {
+    useWebhookStore.setState({ listeners: [running()] });
+    render(<WebhookTab webhookId="a" />);
+    expect(screen.getByRole("heading", { name: "Waiting for the first request" })).toBeVisible();
+    expect(screen.getByText("Nothing captured yet")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Copy URL" }));
+    expect(copyText).toHaveBeenCalledWith("http://127.0.0.1:9123/hooks");
+  });
+
+  it("changes who can reach it from the header, with a warning", async () => {
+    useWebhookStore.setState({ listeners: [listener()] });
+    vi.mocked(api.saveWebhook).mockImplementation(async (config) => ({ ...listener(), config }));
+    render(<WebhookTab webhookId="a" />);
+    await userEvent.click(screen.getByRole("switch", { name: "All interfaces" }));
+    expect(vi.mocked(api.saveWebhook).mock.calls[0][0].bind).toBe("all_interfaces");
+    expect(await screen.findByRole("note")).toHaveTextContent("anyone on your network");
+  });
+
+  it("explains a taken port, with retry and a way to the port field", async () => {
+    useWebhookStore.setState({ listeners: [listener()] });
+    vi.mocked(api.startWebhook).mockRejectedValue({ code: "invalid_input", message: "Port 4040 is already in use. Choose another port." });
+    render(<WebhookTab webhookId="a" />);
+    await userEvent.click(screen.getByRole("button", { name: "Start listener" }));
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent("Port 4040 is already in use");
+    expect(screen.getByText("The listener is not running")).toBeVisible();
+    await userEvent.click(within(banner).getByRole("button", { name: "Retry" }));
+    expect(api.startWebhook).toHaveBeenCalledTimes(2);
+    await userEvent.click(await screen.findByRole("button", { name: "Change port" }));
+    expect(screen.getByLabelText("Port (0 for any free port)")).toHaveFocus();
+  });
+
+  it("offers to read an unreadable capture again", async () => {
+    vi.mocked(api.readCapture).mockRejectedValueOnce({ code: "not_found", message: "That capture is gone." });
+    render(<CaptureDetail listener={listener()} captureId="c1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("region", { name: "Capture detail" })).toBeVisible();
+  });
+
+  it("can clear when only unmatched requests were counted", () => {
+    useWebhookStore.setState({ listeners: [listener({ unmatched: 2 })] });
+    render(<WebhookTab webhookId="a" />);
+    expect(screen.getByRole("button", { name: "Clear captures" })).toBeEnabled();
+  });
+
+  it("leaves binding to the form while settings are open, so edits are not thrown away", async () => {
+    useWebhookStore.setState({ listeners: [listener()] });
+    render(<WebhookTab webhookId="a" />);
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.queryByRole("switch", { name: "All interfaces" })).toBeNull();
   });
 
   it("explains when the listener is gone", () => {
     render(<WebhookTab webhookId="zzz" />);
     expect(screen.getByText("This listener no longer exists.")).toBeVisible();
+  });
+});
+
+describe("NoListener", () => {
+  it("explains listeners and makes the first one", async () => {
+    vi.mocked(api.saveWebhook).mockResolvedValue(listener());
+    render(<NoListener />);
+    expect(screen.getByRole("heading", { name: "No listeners yet" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "New listener" }));
+    await waitFor(() => expect(api.saveWebhook).toHaveBeenCalled());
   });
 });
