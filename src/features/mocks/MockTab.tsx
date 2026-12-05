@@ -1,3 +1,4 @@
+import { PendingState } from "../../ui/PendingState";
 import { keyedState } from "../../ui/loadState";
 import { useEffect, useState } from "react";
 import { useTabsStore } from "../../shell/tabsStore";
@@ -89,8 +90,9 @@ export function MockTab(props: MockTabProps) {
   }, [collectionId, file]);
 
   if (!entry) {
-    if (failure) return <UnreadableMock message={failure} onRetry={() => void useMockDraftStore.getState().load(collectionId, file)} />;
-    return <p className="empty-text">Loading…</p>;
+    const reload = () => void useMockDraftStore.getState().load(collectionId, file);
+    if (failure) return <UnreadableMock message={failure} onRetry={reload} />;
+    return <PendingState title="Mock server" load="loading" what="mock server" onRetry={reload} />;
   }
 
   const store = useMockDraftStore.getState();

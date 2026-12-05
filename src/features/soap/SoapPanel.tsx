@@ -16,6 +16,8 @@ import * as api from "./api";
 import { applyTemplate, needsConfirmation } from "./applyTemplate";
 import { OperationList, type OperationSelection } from "./OperationList";
 import { WsdlImportDialog } from "./WsdlImportDialog";
+import { ListState } from "../../ui/ListState";
+import type { LoadState } from "../../ui/loadState";
 import "./soap.css";
 
 export interface SoapPanelProps {
@@ -51,25 +53,34 @@ export default function SoapPanel({ location, content, variables, onChange }: So
   const [includeOptional, setIncludeOptional] = useState(true);
   const [pending, setPending] = useState<PendingApply | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cacheLoad, setCacheLoad] = useState<LoadState>("ready");
+  const [attempt, setAttempt] = useState(0);
   const saved = soap.wsdl;
   const hasSaved = saved !== null && (saved.url !== "" || saved.file !== "");
 
   useEffect(() => {
     if (!saved || !hasSaved || (wsdl && matchesRef(wsdl, saved))) return;
     let live = true;
+    setCacheLoad("loading");
+    setNotice(null);
     api
       .readCachedWsdl(location, saved)
       .then((cached) => {
         if (!live) return;
+        setCacheLoad("ready");
         setWsdl(cached);
         setNotice(cached ? null : "The WSDL is not cached on this machine. Import it again to pick operations.");
       })
-      .catch(reportError);
+      .catch((err: unknown) => {
+        if (!live) return;
+        setCacheLoad("failed");
+        reportError(err);
+      });
     return () => {
       live = false;
     };
     // Reload only when the referenced document changes, not on every operation pick.
-  }, [location, saved?.url, saved?.file]);
+  }, [location, saved?.url, saved?.file, attempt]);
 
   const selected: OperationSelection | null =
     saved && saved.operation !== ""
@@ -139,6 +150,7 @@ export default function SoapPanel({ location, content, variables, onChange }: So
         <p className="soap-note">No WSDL imported. You can still write the envelope by hand.</p>
       )}
       {notice ? <p className="soap-note">{notice}</p> : null}
+      <ListState load={saved && hasSaved && !(wsdl && matchesRef(wsdl, saved)) ? cacheLoad : "ready"} count={0} what="the WSDL" empty={null} onRetry={() => setAttempt((n) => n + 1)} />
       {wsdl ? (
         <OperationList wsdl={wsdl} selected={selected} onSelect={(choice) => void generate(wsdl, choice)} />
       ) : null}
@@ -148,6 +160,7 @@ export default function SoapPanel({ location, content, variables, onChange }: So
           onImported={(imported) => {
             setWsdl(imported);
             setNotice(null);
+            setCacheLoad("ready");
           }}
           onClose={() => setImporting(false)}
         />

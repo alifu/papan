@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useTabsStore } from "../../shell/tabsStore";
+import { PendingState } from "../../ui/PendingState";
 import { Button } from "../../ui/Button";
 import { Menu } from "../../ui/Menu";
 import { reportError, showToast } from "../../ui/toastStore";
@@ -125,8 +126,9 @@ export function JourneyTab(props: JourneyTabProps) {
   }, [collectionId, file]);
 
   if (!entry) {
-    if (failure) return <UnreadableJourney message={failure} onRetry={() => void useJourneyDraftStore.getState().load(collectionId, file)} />;
-    return <p className="empty-text">Loading…</p>;
+    const reload = () => void useJourneyDraftStore.getState().load(collectionId, file);
+    if (failure) return <UnreadableJourney message={failure} onRetry={reload} />;
+    return <PendingState title="Journey" load="loading" what="journey" onRetry={reload} />;
   }
 
   const store = useJourneyDraftStore.getState();

@@ -104,3 +104,28 @@ jobs:
           name: playwright-report
           path: playwright-report
           if-no-files-found: ignore
+
+  qa:
+    name: click-through audit
+    runs-on: ubuntu-latest
+    needs: frontend
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Press every control on every screen
+        run: npm run test:qa
+      - name: Upload the record and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: click-through
+          path: |
+            docs/qa/phase6-click-through.md
+            test-results-qa/shots
+          if-no-files-found: ignore

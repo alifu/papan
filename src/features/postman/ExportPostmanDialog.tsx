@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { EnvironmentSummary, PostmanExportResult } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
+import { ListState } from "../../ui/ListState";
+import { keyedState } from "../../ui/loadState";
 import { reportError } from "../../ui/toastStore";
 import { useCollectionsStore } from "../collections/collectionsStore";
 import * as envApi from "../environments/api";
@@ -21,7 +23,10 @@ export const SECRET_WARNING =
 export function ExportPostmanDialog({ collectionId, onClose }: ExportPostmanDialogProps) {
   const trees = useCollectionsStore((s) => s.trees);
   const [selected, setSelected] = useState<string | null>(collectionId ?? trees[0]?.collection.id ?? null);
-  const [envs, setEnvs] = useState<readonly EnvironmentSummary[]>([]);
+  /** Undefined until the selected collection's environments have been read. */
+  const [envs, setEnvs] = useState<readonly EnvironmentSummary[]>();
+  const [envsFailed, setEnvsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [chosenEnvs, setChosenEnvs] = useState<readonly string[]>([]);
   const [globals, setGlobals] = useState(false);
   const [secrets, setSecrets] = useState(false);
@@ -39,18 +44,23 @@ export function ExportPostmanDialog({ collectionId, onClose }: ExportPostmanDial
   // A stale answer for a collection that is no longer selected is ignored.
   useEffect(() => {
     let current = true;
-    setEnvs([]);
+    setEnvs(undefined);
+    setEnvsFailed(false);
     setChosenEnvs([]);
     if (selected) {
       envApi
         .listEnvironments(selected)
         .then((list) => current && setEnvs(list.environments))
-        .catch((err) => current && reportError(err));
+        .catch((err) => {
+          if (!current) return;
+          setEnvsFailed(true);
+          reportError(err);
+        });
     }
     return () => {
       current = false;
     };
-  }, [selected]);
+  }, [selected, attempt]);
 
   const run = async () => {
     if (!selected) return;
@@ -102,20 +112,28 @@ export function ExportPostmanDialog({ collectionId, onClose }: ExportPostmanDial
         </select>
       </label>
       {trees.length === 0 ? <p>Open a collection first.</p> : null}
-      {envs.length > 0 ? (
-        <fieldset>
-          <legend>Environments</legend>
-          {envs.map((env) => (
-            <label key={env.env}>
-              <input
-                type="checkbox"
-                checked={chosenEnvs.includes(env.env)}
-                onChange={() => setChosenEnvs(toggleName(chosenEnvs, env.env))}
-              />
-              {env.name}
-            </label>
-          ))}
-        </fieldset>
+      {selected ? (
+        <ListState
+          load={keyedState(envs, envsFailed)}
+          count={envs?.length ?? 0}
+          what="environments"
+          empty={null}
+          onRetry={() => setAttempt((n) => n + 1)}
+        >
+          <fieldset>
+            <legend>Environments</legend>
+            {envs?.map((env) => (
+              <label key={env.env}>
+                <input
+                  type="checkbox"
+                  checked={chosenEnvs.includes(env.env)}
+                  onChange={() => setChosenEnvs(toggleName(chosenEnvs, env.env))}
+                />
+                {env.name}
+              </label>
+            ))}
+          </fieldset>
+        </ListState>
       ) : null}
       <label>
         <input type="checkbox" checked={globals} onChange={(e) => setGlobals(e.target.checked)} />

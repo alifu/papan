@@ -1,10 +1,21 @@
-/* global console */
+/* global console, process */
 // Turns the audit's per-scenario results into the written click-through record.
+// With --check it also fails on any finding, any control that newly does nothing, or a missing run.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const DIR = "test-results-qa/results";
 const results = readdirSync(DIR).sort().map((name) => JSON.parse(readFileSync(`${DIR}/${name}`, "utf8")));
 const failed = (result) => /^(NO EFFECT|BLOCKED|UNSTABLE)/.test(result);
+
+/** Controls with nothing to show in the fake backend, by scenario. */
+const EXPECTED = new Set([
+  // The status bar names the module that is already open.
+  'captures: button "Webhook :9123 · 2 captures": NO EFFECT',
+  'mock-running: button "Mock · Shop :3000": NO EFFECT',
+  // The fixture has a single collection and a single gRPC method to choose from.
+  'dialog-export-postman: select "Collection": BLOCKED: only one option',
+  'grpc: select "Method": BLOCKED: only one option',
+]);
 
 const rows = results.flatMap((r) => r.rows.map((row) => ({ ...row, where: `${r.theme} ${r.scenario}` })));
 const findings = results.flatMap((r) => r.findings.map((f) => ({ ...f, where: `${r.theme} ${r.scenario}` })));
@@ -31,3 +42,18 @@ const lines = [
 ];
 writeFileSync("docs/qa/phase6-click-through.md", lines.join("\n"));
 console.log(lines.slice(4, 5).join(""));
+
+if (process.argv.includes("--check")) {
+  /** Every scenario in scenarios.ts, once per theme. */
+  const PAIRS = 66;
+  const unexpected = bad.filter((row) => !EXPECTED.has(`${row.where.split(" ").slice(1).join(" ")}: ${row.control}: ${row.result}`));
+  const problems = [
+    ...(results.length < PAIRS ? [`only ${results.length} of ${PAIRS} screen and theme pairs ran`] : []),
+    ...findings.map((f) => `${f.where}: ${f.check}: ${f.detail}`),
+    ...unexpected.map((row) => `${row.where}: ${row.control}: ${row.result}`),
+  ];
+  if (problems.length) {
+    console.error(problems.join("\n"));
+    process.exit(1);
+  }
+}

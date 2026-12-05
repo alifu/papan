@@ -7,9 +7,9 @@ Papan (Indonesian for "board") is a desktop API client, mock server and journey 
 - **Environments and scripts:** variables with secrets kept out of Git, and JavaScript scripts before and after a request.
 - **Mock server:** Mockoon-style mocks with rules, templating, data buckets and CRUD routes.
 - **Journeys:** draw API calls as connected nodes on a canvas and run them end to end.
-- **Themes:** classic XP look, light and dark.
+- **Themes:** light and dark.
 
-Current version: **0.0.1-alpha-1** (pre-release).
+Current version: **0.1.0**.
 
 ## Install
 

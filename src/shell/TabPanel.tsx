@@ -1,20 +1,23 @@
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { useCollectionsStore } from "../features/collections/collectionsStore";
 import { NameDialog } from "../features/collections/NameDialog";
 import { NoJourney } from "../features/journeys/JourneyStates";
-import { JourneyTab } from "../features/journeys/JourneyTab";
 import { NoMock } from "../features/mocks/MockStates";
-import { MockTab } from "../features/mocks/MockTab";
-import { RequestEditor } from "../features/request/RequestEditor";
 import { NoListener } from "../features/webhooks/WebhookStates";
-import { WebhookTab } from "../features/webhooks/WebhookTab";
 import { Button } from "../ui/Button";
+import { LazyScreen } from "../ui/LazyScreen";
 import { shortcutLabel } from "../ui/platform";
 import { useLayoutStore } from "./layoutStore";
 import { MODULE_META } from "./modules";
 import { DiscardDialog } from "./DiscardDialog";
 import { TAB_PANEL_ID, tabButtonId } from "./TabStrip";
 import { useTabsStore, type Tab } from "./tabsStore";
+
+// Each screen's code, with the editor and canvas libraries it brings, is loaded when first opened.
+const RequestEditor = lazy(() => import("../features/request/RequestEditor").then((m) => ({ default: m.RequestEditor })));
+const MockTab = lazy(() => import("../features/mocks/MockTab").then((m) => ({ default: m.MockTab })));
+const WebhookTab = lazy(() => import("../features/webhooks/WebhookTab").then((m) => ({ default: m.WebhookTab })));
+const JourneyTab = lazy(() => import("../features/journeys/JourneyTab").then((m) => ({ default: m.JourneyTab })));
 
 function Welcome() {
   return (
@@ -109,7 +112,7 @@ export function TabPanel() {
       aria-label={inStrip ? undefined : active.title}
       className="tabpanel"
     >
-      {renderTab(active)}
+      <LazyScreen key={active.id}>{renderTab(active)}</LazyScreen>
       <DiscardDialog />
     </div>
   );

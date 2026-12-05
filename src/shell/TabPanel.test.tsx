@@ -59,9 +59,9 @@ describe("TabPanel", () => {
     );
   });
 
-  it("renders the webhook view for a webhook tab", () => {
+  it("renders the webhook view for a webhook tab, once its code has loaded", async () => {
     useTabsStore.getState().openWebhook("missing", "Hook");
     render(<TabPanel />);
-    expect(screen.getByText("This listener no longer exists.")).toBeVisible();
+    expect(await screen.findByText("This listener no longer exists.")).toBeVisible();
   });
 });
