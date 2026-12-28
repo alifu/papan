@@ -218,6 +218,7 @@ impl<'a, H: Host> Walk<'a, H> {
         };
         let mut done = Done::passed();
         done.response = Some(summary_of(&sent, &|text| self.host.mask(text)));
+        done.console.clone_from(&sent.notices);
         self.last = Some(sent);
         let mut missing = Vec::new();
         for output in &node.outputs {
@@ -539,5 +540,6 @@ pub async fn run<H: Host>(host: &H, journey: &Journey, run_id: &str) -> RunSumma
         steps: walk.steps,
         failures: walk.failures,
         message,
+        unapproved_hosts: Vec::new(),
     }
 }

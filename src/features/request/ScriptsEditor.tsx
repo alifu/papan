@@ -1,6 +1,7 @@
-import type { Scripts } from "../../ipc/bindings";
+import type { ScriptOwner, Scripts } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
 import { CodeEditor } from "../../ui/code/CodeEditor";
+import { ScriptApproval } from "./ScriptApproval";
 import { appendSnippet, SNIPPETS } from "./snippets";
 
 export type ScriptPhase = "pre_request" | "post_response";
@@ -11,6 +12,9 @@ const PHASE_LABELS: Readonly<Record<ScriptPhase, string>> = {
 };
 
 export interface ScriptsEditorProps {
+  readonly owner: ScriptOwner;
+  /** The copy on disk. */
+  readonly saved: Scripts;
   readonly scripts: Scripts;
   readonly phase: ScriptPhase;
   readonly onPhase: (phase: ScriptPhase) => void;
@@ -18,7 +22,7 @@ export interface ScriptsEditorProps {
 }
 
 /** Pre-request / post-response JavaScript editor with snippet buttons. */
-export function ScriptsEditor({ scripts, phase, onPhase, onChange }: ScriptsEditorProps) {
+export function ScriptsEditor({ owner, saved, scripts, phase, onPhase, onChange }: ScriptsEditorProps) {
   const setText = (text: string) => onChange({ ...scripts, [phase]: text });
   return (
     <div className="scripts-editor">
@@ -35,6 +39,7 @@ export function ScriptsEditor({ scripts, phase, onPhase, onChange }: ScriptsEdit
           Disabled: these scripts will not run. Review them before enabling.
         </p>
       )}
+      <ScriptApproval owner={owner} phase={phase} scripts={scripts} saved={saved} />
       <div className="scripts-toolbar" role="toolbar" aria-label="Script phase">
         {(Object.keys(PHASE_LABELS) as ScriptPhase[]).map((p) => (
           <Button key={p} label={PHASE_LABELS[p]} pressed={p === phase} onClick={() => onPhase(p)} />

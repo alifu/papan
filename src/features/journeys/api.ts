@@ -5,6 +5,7 @@ import type {
   JourneySummary,
   RunSummary,
 } from "../../ipc/bindings";
+import { askingForHosts } from "../request/hostApproval";
 
 // Thin wrappers over the generated bindings; unit tests `vi.mock` this module.
 export const listJourneys = (collectionId: string): Promise<JourneySummary[]> =>
@@ -25,7 +26,8 @@ export const deleteJourney = (
 export const runJourney = (
   collectionId: string,
   file: string,
-): Promise<RunSummary> => commands.runJourney(collectionId, file);
+): Promise<RunSummary> =>
+  askingForHosts(commands.runJourney(collectionId, file), (summary) => summary.unapproved_hosts);
 export const cancelJourney = (
   collectionId: string,
   file: string,

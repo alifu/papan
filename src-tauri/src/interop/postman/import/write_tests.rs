@@ -66,14 +66,14 @@ fn contains(haystack: &[u8], needle: &str) -> bool {
 fn new_collection_is_written_opened_and_holds_no_secret_value() {
     let app = tempfile::tempdir().unwrap();
     let parent = tempfile::tempdir().unwrap();
-    let store = Store::new(app.path()).unwrap();
+    let mut store = Store::new(app.path()).unwrap();
     let plan = full_plan();
 
     let written = write_new_collection(
         &plan,
         &options(false, GlobalsClash::Keep),
         parent.path(),
-        &store,
+        &mut store,
     )
     .unwrap();
 
@@ -96,12 +96,12 @@ fn new_collection_is_written_opened_and_holds_no_secret_value() {
 fn a_second_import_of_the_same_name_gets_a_new_folder() {
     let app = tempfile::tempdir().unwrap();
     let parent = tempfile::tempdir().unwrap();
-    let store = Store::new(app.path()).unwrap();
+    let mut store = Store::new(app.path()).unwrap();
     let plan = full_plan();
     let opts = options(false, GlobalsClash::Keep);
 
-    let first = write_new_collection(&plan, &opts, parent.path(), &store).unwrap();
-    let second = write_new_collection(&plan, &opts, parent.path(), &store).unwrap();
+    let first = write_new_collection(&plan, &opts, parent.path(), &mut store).unwrap();
+    let second = write_new_collection(&plan, &opts, parent.path(), &mut store).unwrap();
 
     assert_ne!(first.root, second.root);
     assert!(Collection::open(&first.root).is_ok());
@@ -128,13 +128,13 @@ fn a_failure_while_writing_leaves_nothing_behind() {
     let app = tempfile::tempdir().unwrap();
     let parent = tempfile::tempdir().unwrap();
     std::fs::write(parent.path().join("keep.txt"), "x").unwrap();
-    let store = Store::new(app.path()).unwrap();
+    let mut store = Store::new(app.path()).unwrap();
 
     let result = write_new_collection(
         &broken_plan(),
         &options(false, GlobalsClash::Keep),
         parent.path(),
-        &store,
+        &mut store,
     );
 
     assert!(result.is_err());
@@ -148,7 +148,7 @@ fn a_failure_while_writing_leaves_nothing_behind() {
 #[test]
 fn globals_clash_keep_and_overwrite() {
     let app = tempfile::tempdir().unwrap();
-    let store = Store::new(app.path()).unwrap();
+    let mut store = Store::new(app.path()).unwrap();
     let existing: VarTable = [(
         "userAgent".to_string(),
         VarEntry::new("mine".into(), true, false),
@@ -162,7 +162,7 @@ fn globals_clash_keep_and_overwrite() {
         &plan,
         &options(false, GlobalsClash::Keep),
         parent.path(),
-        &store,
+        &mut store,
     )
     .unwrap();
     assert_eq!(
@@ -174,7 +174,7 @@ fn globals_clash_keep_and_overwrite() {
         &plan,
         &options(false, GlobalsClash::Overwrite),
         parent.path(),
-        &store,
+        &mut store,
     )
     .unwrap();
     assert_eq!(
@@ -196,7 +196,7 @@ fn opted_in_secret_values_reach_the_vault_only_through_apply_secrets() {
         &plan,
         &options(true, GlobalsClash::Keep),
         parent.path(),
-        &store,
+        &mut store,
     )
     .unwrap();
     let id = store.open_collection(&written.root).unwrap().collection.id;
@@ -296,7 +296,7 @@ fn environment_only_import_needs_no_collection_in_the_plan() {
         &plan,
         &options(false, GlobalsClash::Keep),
         parent.path(),
-        &store,
+        &mut store,
     );
 
     assert_eq!(written.folder, None);

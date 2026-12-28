@@ -1,6 +1,6 @@
 use super::*;
 use crate::error::ErrorCode;
-use crate::store::types::{NodeKind, RequestKind};
+use crate::store::types::{NodeKind, RequestContent, RequestKind, RequestLocation};
 
 struct Fixture {
     _app: tempfile::TempDir,

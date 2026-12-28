@@ -14,6 +14,8 @@ pub struct Sent {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: String,
+    /// Scripts of the request that did not run, for the user.
+    pub notices: Vec<String>,
 }
 
 /// What a check reads from.
@@ -131,6 +133,7 @@ mod tests {
             status: 201,
             headers: vec![("Content-Type".into(), "application/json".into())],
             body: r#"{"id": 7, "user": {"name": "Ann", "tags": ["a", "b"]}}"#.into(),
+            notices: Vec::new(),
         }
     }
 

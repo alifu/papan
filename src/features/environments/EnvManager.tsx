@@ -2,6 +2,7 @@ import { ListState } from "../../ui/ListState";
 import { useState } from "react";
 import type { VarScope } from "../../ipc/bindings";
 import { Button } from "../../ui/Button";
+import { ConflictDialog } from "../../ui/ConflictDialog";
 import { Dialog } from "../../ui/Dialog";
 import { ConfirmDialog } from "../collections/ConfirmDialog";
 import { NameDialog } from "../collections/NameDialog";
@@ -45,7 +46,8 @@ export function EnvManager({ collectionId, onClose }: EnvManagerProps) {
   const store = useEnvStore();
   const environments = (collectionId ? store.byCollection[collectionId]?.environments : undefined) ?? [];
   const scope = scopeOf(selection, collectionId);
-  const { rows, errors, loading, failed, retry, dirty, setRows, save } = useScopeRows(scope);
+  const { rows, errors, loading, failed, retry, dirty, setRows, save, conflict, keepMine, loadTheirs, dismissConflict } =
+    useScopeRows(scope);
   const storage = store.storage;
 
   /** Runs `action` now, or after the user agrees to drop unsaved edits. */
@@ -140,6 +142,14 @@ export function EnvManager({ collectionId, onClose }: EnvManagerProps) {
           </div>
         </div>
       </Dialog>
+      {conflict ? (
+        <ConflictDialog
+          subject="These variables"
+          onKeepMine={() => void keepMine()}
+          onLoadTheirs={loadTheirs}
+          onClose={dismissConflict}
+        />
+      ) : null}
       {prompt?.kind === "new" ? (
         <NameDialog title="New Environment" submitLabel="Create" onSubmit={(n) => submitName(n, false)} onClose={closePrompt} />
       ) : null}

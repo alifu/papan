@@ -87,6 +87,12 @@ rand = "0.9"
 rcgen = "0.14"
 prost-reflect = { version = "=0.16.5", features = ["serde"] }
 protox = "=0.10.0"
+# MCP server, stdio only (plan 14). Pinned: releases newer than 14 days are not taken.
+rmcp = { version = "=3.12.1", default-features = false, features = ["server", "macros", "transport-io"] }
+# The app data dir without a Tauri app handle, for `papan mcp`.
+dirs = "6"
+# Approved removals go to the system Trash. 5.4.2 (2026-12-13) is upstream's final release.
+trash = "=5.4.2"
 
 [target.'cfg(windows)'.dependencies]
 # The loopback listener binds with SO_EXCLUSIVEADDRUSE (already in the tree via hyper-util).

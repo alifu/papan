@@ -52,13 +52,16 @@ pub struct ResponseMeta {
 /// What `send_request` returns (plan 05 §5). `meta` is `None` only when the
 /// pre-request chain stopped the send (its report's `error` says why; nothing was sent).
 /// A transport failure is an `Err`, unless a chain already ran: then it is `error` here, with
-/// `meta` `None`, so the pre-request report is not lost. A post-response error keeps `meta`.
+/// `meta` `None`, so the pre-request report is not lost. A post-response error keeps `meta`,
+/// and so does an `error` for a `pm.sendRequest` to a host that is not approved.
 /// `scripts` holds one report per chain that ran, pre-request first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct SendOutcome {
     pub meta: Option<ResponseMeta>,
     pub scripts: Vec<ScriptReport>,
     pub error: Option<AppError>,
+    /// Scripts that did not run because the user has not approved them.
+    pub notices: Vec<String>,
 }
 
 /// Where the time of a send went (plan 03b §6.4). `connect_ms` is TCP + TLS (+ proxy

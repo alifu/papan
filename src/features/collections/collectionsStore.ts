@@ -118,9 +118,19 @@ export const useCollectionsStore = create<CollectionsState>()((set, get) => {
       set({ expanded: next });
     },
     expand: (key) => addExpanded([key]),
-    subscribe: () =>
-      api.subscribeCollectionChanged((collectionId) => {
-        void get().refresh(collectionId);
-      }),
+    subscribe: async () => {
+      const unlisten = await Promise.all([
+        api.subscribeCollectionChanged((collectionId) => {
+          void get().refresh(collectionId);
+        }),
+        // Listing also starts a watcher for the new collection. No `load()`: it would flash.
+        api.subscribeCollectionsChanged(() => {
+          void attempt(api.listCollections).then((trees) => {
+            if (trees) set({ trees, status: "ready" });
+          });
+        }),
+      ]);
+      return () => unlisten.forEach((stop) => stop());
+    },
   };
 });

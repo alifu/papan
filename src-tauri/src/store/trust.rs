@@ -17,6 +17,20 @@ struct TrustFile {
     untrusted: BTreeSet<String>,
 }
 
+/// The untrusted ids on disk; a missing file has none.
+fn read(path: &Path) -> Result<BTreeSet<String>, AppError> {
+    if fsio::entry_kind(path).is_none() {
+        return Ok(BTreeSet::new());
+    }
+    let bytes = fsio::read_bounded(path)?;
+    serde_json::from_slice::<TrustFile>(&bytes)
+        .map(|file| file.untrusted)
+        .map_err(|source| {
+            AppError::invalid_input("untrusted-collections.json is malformed.")
+                .with_detail(source.to_string())
+        })
+}
+
 #[derive(Debug)]
 pub struct ScriptTrust {
     path: PathBuf,
@@ -28,16 +42,17 @@ impl ScriptTrust {
     /// collection run *more* than it did before it was listed.
     pub fn load(app_data: &Path) -> Self {
         let path = app_data.join(TRUST_FILE);
-        let untrusted = fsio::read_bounded(&path)
-            .ok()
-            .and_then(|bytes| {
-                serde_json::from_slice::<TrustFile>(&bytes)
-                    .map_err(|error| tracing::warn!(%error, "ignoring a malformed trust file"))
-                    .ok()
-            })
-            .map(|file| file.untrusted)
-            .unwrap_or_default();
+        let untrusted = read(&path).unwrap_or_else(|error| {
+            tracing::warn!(detail = ?error.detail, "{error} Ignoring it.");
+            BTreeSet::new()
+        });
         Self { path, untrusted }
+    }
+
+    /// Picks up what another process saved. An unreadable file changes nothing.
+    pub fn reload(&mut self) -> Result<(), AppError> {
+        self.untrusted = read(&self.path)?;
+        Ok(())
     }
 
     pub fn is_trusted(&self, collection_id: &str) -> bool {
@@ -52,10 +67,12 @@ impl ScriptTrust {
         self.update(|set| set.remove(collection_id))
     }
 
+    /// Runs with the store lock held.
     fn update(
         &mut self,
         change: impl FnOnce(&mut BTreeSet<String>) -> bool,
     ) -> Result<(), AppError> {
+        self.reload()?;
         let mut next = self.untrusted.clone();
         if !change(&mut next) {
             return Ok(());

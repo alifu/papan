@@ -18,7 +18,7 @@ use super::types::{GrpcMethodKind, GrpcSchema, ProtoImport};
 use super::{import, reflection, GrpcEngine, Prepared};
 use crate::engine::http::grants::grant_scope;
 use crate::engine::http::resolve::Resolved;
-use crate::engine::http::variables::{now_ms, resolve_for};
+use crate::engine::http::variables::{now_ms, resolve_for, resolve_offline};
 use crate::engine::http::HttpEngine;
 use crate::engine::ws::handshake::masked_url;
 use crate::engine::ws::messages::Masker;
@@ -210,7 +210,8 @@ impl GrpcDeps<'_> {
         location: &RequestLocation,
         content: &RequestContent,
     ) -> Result<Option<Descriptors>, AppError> {
-        let resolved = self.resolved(location, content).await?;
+        let dynamics = Arc::clone(&self.dynamics);
+        let resolved = resolve_offline(self.store, self.vars, dynamics, location, content).await?;
         if !resolved.unresolved.is_empty() {
             return Ok(None);
         }
@@ -350,8 +351,16 @@ impl GrpcDeps<'_> {
         location: &RequestLocation,
         picked: PathBuf,
     ) -> Result<ProtoImport, AppError> {
-        let root = self.protos_root(location).await?;
-        blocking(move || import::import_proto(&picked, &root)).await
+        let (store, location) = (Arc::clone(&self.store.store), location.clone());
+        blocking(move || {
+            // Both locks are held to the end: other tasks and the MCP server write there too.
+            let store = store
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let _exclusive = store.exclusive()?;
+            import::import_proto(&picked, &store.protos_root(&location)?)
+        })
+        .await
     }
 }
 

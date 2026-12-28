@@ -21,6 +21,8 @@ export interface ResponseViewerProps {
   readonly sentAt?: number | null;
   /** Script reports of the last send, pre-request first; empty when no script ran. */
   readonly scripts?: readonly ScriptReport[];
+  /** Scripts the last send skipped because they are not approved. */
+  readonly notices?: readonly string[];
   /** Receives a post-response script line ("Save to variable…"); omit to hide the action. */
   readonly onInsertScriptLine?: (line: string) => void;
   /** Sends the request again after a failure. */
@@ -157,7 +159,7 @@ function cookieDetail(c: ResponseMeta["cookies"][number]): string {
   return [c.value, ...attrs].join("; ");
 }
 
-export function ResponseViewer({ response, error, sending, sentAt, scripts = [], onInsertScriptLine, onRetry }: ResponseViewerProps) {
+export function ResponseViewer({ response, error, sending, sentAt, scripts = [], notices = [], onInsertScriptLine, onRetry }: ResponseViewerProps) {
   // True once a send seen here has been answered, so only that answer fades in.
   const [wasSending, setWasSending] = useState(sending);
   const [arrived, setArrived] = useState(false);
@@ -188,5 +190,14 @@ export function ResponseViewer({ response, error, sending, sentAt, scripts = [],
       </>
     );
   } else content = <ResponseEmpty />;
-  return <section className={arrived ? "response-viewer response-arrived" : "response-viewer"} aria-label="Response">{content}</section>;
+  return (
+    <section className={arrived ? "response-viewer response-arrived" : "response-viewer"} aria-label="Response">
+      {notices.map((notice) => (
+        <p key={notice} className="response-notice" role="status">
+          {notice}
+        </p>
+      ))}
+      {content}
+    </section>
+  );
 }

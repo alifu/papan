@@ -1,0 +1,46 @@
+.removals-button {
+  margin: 0 10px 10px;
+}
+
+.removal-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.removal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.removal-item {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.removal-place,
+.removal-state {
+  display: block;
+  color: var(--text-muted);
+}
+
+.removal-changes {
+  order: 1;
+  flex-basis: 100%;
+  max-height: 160px;
+  margin: 0;
+  padding-left: 40px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.removal-state {
+  color: var(--text-primary);
+}

@@ -13,9 +13,10 @@ const PROTO_SUFFIX: &str = ".proto";
 const MAX_COPIED_FILES: usize = 200;
 const MAX_DEPTH: usize = 16;
 
-struct ProtoFile {
-    rel: String,
-    bytes: Vec<u8>,
+/// A file for a protos folder; `rel` is its path there.
+pub struct ProtoFile {
+    pub rel: String,
+    pub bytes: Vec<u8>,
 }
 
 /// Copies every `.proto` under `from` to `to` under the same relative names. Identical
@@ -24,19 +25,25 @@ struct ProtoFile {
 pub fn copy_protos(from: &Path, to: &Path) -> Result<usize, AppError> {
     let mut files = Vec::new();
     collect(from, "", 0, &mut files)?;
-    let pending = pending_files(to, files)?;
+    let pending = pending_files(to, files, false)?;
+    write_files(to, &pending)?;
+    Ok(pending.len())
+}
+
+/// Writes what [`pending_files`] returned, creating the folders.
+pub fn write_files(to: &Path, pending: &[ProtoFile]) -> Result<(), AppError> {
     if pending.is_empty() {
-        return Ok(0);
+        return Ok(());
     }
     fsio::create_dir_all(to)?;
-    for file in &pending {
+    for file in pending {
         let target = paths::resolve(to, &file.rel)?;
         if let Some(parent) = target.parent() {
             fsio::create_dir_all(parent)?;
         }
         fsio::write_atomic(&target, &file.bytes)?;
     }
-    Ok(pending.len())
+    Ok(())
 }
 
 fn collect(dir: &Path, rel: &str, depth: usize, out: &mut Vec<ProtoFile>) -> Result<(), AppError> {
@@ -71,8 +78,13 @@ fn collect(dir: &Path, rel: &str, depth: usize, out: &mut Vec<ProtoFile>) -> Res
     Ok(())
 }
 
-/// The files that still need writing; errors on the first one with other content.
-fn pending_files(to: &Path, files: Vec<ProtoFile>) -> Result<Vec<ProtoFile>, AppError> {
+/// The files that still need writing. Errors on the first one that cannot be written, or
+/// that has other content unless `replace`. Checks only, writes nothing.
+pub fn pending_files(
+    to: &Path,
+    files: Vec<ProtoFile>,
+    replace: bool,
+) -> Result<Vec<ProtoFile>, AppError> {
     let target_exists = fsio::entry_kind(to).is_some();
     let mut pending = Vec::new();
     for file in files {
@@ -82,8 +94,15 @@ fn pending_files(to: &Path, files: Vec<ProtoFile>) -> Result<Vec<ProtoFile>, App
         }
         let target = paths::resolve(to, &file.rel)?;
         match fsio::entry_kind(&target) {
-            None => pending.push(file),
+            None if has_usable_parent(&target) => pending.push(file),
+            None => {
+                return Err(AppError::invalid_input(format!(
+                    "{PROTOS_DIR}/{} cannot be written: a file is in place of its folder.",
+                    file.rel
+                )))
+            }
             Some(EntryKind::File) if fsio::read_bounded(&target)? == file.bytes => {}
+            Some(EntryKind::File) if replace => pending.push(file),
             Some(_) => {
                 return Err(AppError::invalid_input(format!(
                     "{PROTOS_DIR}/{} already exists with other content.",
@@ -93,6 +112,12 @@ fn pending_files(to: &Path, files: Vec<ProtoFile>) -> Result<Vec<ProtoFile>, App
         }
     }
     Ok(pending)
+}
+
+/// Whether the deepest existing folder above `target` is one, not a file.
+fn has_usable_parent(target: &Path) -> bool {
+    let above = target.ancestors().skip(1);
+    above.map(fsio::entry_kind).find_map(|kind| kind) == Some(EntryKind::Dir)
 }
 
 /// The scratch protos folder of `id` under `app_data` (not created).

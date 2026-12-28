@@ -19,14 +19,19 @@ impl Store {
         self.open_entry(id).map(|(_, collection)| collection)
     }
 
-    fn change<T>(
+    /// Runs one write with the store lock held, then refreshes the fingerprint.
+    pub(super) fn change<T>(
         &mut self,
         id: &str,
         operation: impl FnOnce(&Collection) -> Result<T, AppError>,
     ) -> Result<T, AppError> {
+        let _exclusive = self.exclusive()?;
         let collection = self.collection(id)?;
-        let result = operation(&collection);
-        self.remember(id, &collection);
+        let settled = self.is_settled(id, &collection);
+        let result = self.keeping_secrets(Some(id), |_| operation(&collection));
+        if settled {
+            self.remember(id, &collection);
+        }
         result
     }
 
@@ -36,6 +41,16 @@ impl Store {
 
     pub fn create_environment(&mut self, id: &str, name: &str) -> Result<String, AppError> {
         self.change(id, |c| c.create_env(name))
+    }
+
+    /// Creates an environment already holding `variables`; returns its stem.
+    pub fn create_environment_with(
+        &mut self,
+        id: &str,
+        name: &str,
+        variables: VarTable,
+    ) -> Result<String, AppError> {
+        self.change(id, |c| c.create_env_with(name, variables))
     }
 
     pub fn rename_environment(&mut self, id: &str, env: &str, name: &str) -> Result<(), AppError> {
@@ -84,12 +99,15 @@ impl Store {
         GlobalsFile::parse(GLOBALS_FILE, &fsio::read_bounded(&path)?)
     }
 
-    pub fn write_globals(&self, variables: VarTable) -> Result<(), AppError> {
-        let file = GlobalsFile {
-            variables,
-            ..self.globals()?
-        };
-        fsio::write_atomic(&self.globals_path(), file.to_yaml()?.as_bytes())?;
-        Ok(())
+    pub fn write_globals(&mut self, variables: VarTable) -> Result<(), AppError> {
+        let _exclusive = self.exclusive()?;
+        self.keeping_secrets(None, |store| {
+            let file = GlobalsFile {
+                variables,
+                ..store.globals()?
+            };
+            fsio::write_atomic(&store.globals_path(), file.to_yaml()?.as_bytes())?;
+            Ok(())
+        })
     }
 }

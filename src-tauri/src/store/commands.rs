@@ -3,18 +3,20 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_specta::Event;
 
+use super::approvals::{ScriptOwner, UnapprovedScripts};
 use super::types::{
-    CollectionChanged, CollectionTree, RequestContent, RequestDoc, RequestKind, RequestLocation,
-    ScratchItem, ScriptTarget, Scripts, TreeChange,
+    CollectionChanged, CollectionTree, CollectionsChanged, RemovalsChanged, RequestContent,
+    RequestDoc, RequestKind, RequestLocation, ScratchItem, ScriptTarget, Scripts, TreeChange,
 };
 use super::{model, watcher, Store, StoreState};
 use crate::engine::http::types::HistoryEntry;
 use crate::engine::http::HttpEngine;
 use crate::error::AppError;
+use crate::script::ScriptPhase;
 
 type StoreResult<T> = Result<T, AppError>;
 
@@ -56,6 +58,28 @@ fn sync_watchers(state: &StoreState, app: &AppHandle) {
             Err(error) => tracing::warn!(detail = ?error.detail, "{error}"),
         }
     }
+}
+
+/// Tells the frontend when another process adds a collection; it then lists them again,
+/// which starts the new watchers. `None` (logged) leaves the app usable without it.
+pub fn watch_registry(app: &AppHandle) -> Option<watcher::CollectionWatcher> {
+    let state = app.state::<StoreState>();
+    let app_data = state.lock_store().app_data().to_path_buf();
+    let emitter = app.clone();
+    let on_change = move || {
+        if let Err(error) = (CollectionsChanged {}).emit(&emitter) {
+            tracing::warn!(%error, "could not emit collectionsChanged");
+        }
+    };
+    let emitter = app.clone();
+    let on_removals = move || {
+        if let Err(error) = (RemovalsChanged {}).emit(&emitter) {
+            tracing::warn!(%error, "could not emit removalsChanged");
+        }
+    };
+    watcher::watch_registry(&app_data, state.store.clone(), on_change, on_removals)
+        .map_err(|error| tracing::warn!(detail = ?error.detail, "{error}"))
+        .ok()
 }
 
 /// Shows the native folder picker; `None` when the user cancels.
@@ -211,8 +235,11 @@ pub fn write_request(
     state: State<'_, StoreState>,
     location: RequestLocation,
     content: RequestContent,
+    expected: Option<RequestContent>,
 ) -> StoreResult<()> {
-    with_store(&state, |store| store.write_request(&location, &content))
+    with_store(&state, |store| {
+        store.write_request_if(&location, &content, expected.as_ref())
+    })
 }
 
 /// Folder or collection scripts (plan 05 §5); request scripts travel in `RequestContent`.
@@ -235,14 +262,59 @@ pub fn set_scripts_trusted(
     })
 }
 
+/// The user's switch for what an AI assistant may do in a collection.
+#[tauri::command]
+#[specta::specta]
+pub fn set_add_only(
+    state: State<'_, StoreState>,
+    collection_id: String,
+    add_only: bool,
+) -> StoreResult<()> {
+    with_store(&state, |store| store.set_add_only(&collection_id, add_only))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn write_scripts(
     state: State<'_, StoreState>,
     target: ScriptTarget,
     scripts: Scripts,
+    expected: Option<Scripts>,
 ) -> StoreResult<()> {
-    with_store(&state, |store| store.write_scripts(&target, &scripts))
+    with_store(&state, |store| {
+        store.write_scripts_if(&target, &scripts, expected.as_ref())
+    })
+}
+
+/// Which saved scripts of `owner` an AI assistant wrote and the user has not approved.
+#[tauri::command]
+#[specta::specta]
+pub fn unapproved_scripts(
+    state: State<'_, StoreState>,
+    owner: ScriptOwner,
+) -> StoreResult<UnapprovedScripts> {
+    with_store(&state, |store| store.unapproved_scripts(&owner))
+}
+
+/// The user's decision to let one script run; `reviewed` is the text shown to them.
+#[tauri::command]
+#[specta::specta]
+pub fn approve_script(
+    state: State<'_, StoreState>,
+    owner: ScriptOwner,
+    phase: ScriptPhase,
+    reviewed: String,
+) -> StoreResult<()> {
+    with_store(&state, |store| {
+        store.approve_script(&owner, phase, &reviewed)
+    })
+}
+
+/// The user's decision to let requests with secrets go to `hosts`, as shown to them.
+#[tauri::command]
+#[specta::specta]
+pub fn approve_hosts(state: State<'_, StoreState>, hosts: Vec<String>) -> StoreResult<()> {
+    with_store(&state, |store| store.approve_hosts(&hosts))
 }
 
 #[tauri::command]

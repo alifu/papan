@@ -19,6 +19,8 @@ export interface TreeRowProps {
   readonly onDrop: (row: TreeRowModel, event: DragEvent) => void;
 }
 
+const ADD_ONLY_HINT = "Add-only: AI assistants can add here but cannot change or remove anything.";
+
 /** Requests lead with their method, everything else with a chevron and a folder. */
 function RowLead({ row }: { readonly row: TreeRowModel }) {
   if (row.kind !== "request")
@@ -56,6 +58,7 @@ export function TreeRow({
       aria-expanded={row.expanded}
       aria-selected={selected || undefined}
       aria-label={label}
+      aria-description={row.addOnly ? ADD_ONLY_HINT : undefined}
       data-row-key={row.key}
       tabIndex={focused ? 0 : -1}
       className={classes}
@@ -69,6 +72,7 @@ export function TreeRow({
     >
       <RowLead row={row} />
       <span className="tree-label">{label}</span>
+      {row.addOnly ? <span className="tree-tag" title={ADD_ONLY_HINT}>Add-only</span> : null}
       {row.kind === "collection" || row.kind === "folder" ? <span className="tree-count" aria-hidden="true">{row.childCount}</span> : null}
       {/* The menu must not trigger row activation or tree key handling. */}
       <span

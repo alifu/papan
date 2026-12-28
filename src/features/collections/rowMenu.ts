@@ -10,6 +10,7 @@ export interface RowActions {
   readonly exportPostman: (row: TreeRowModel) => void;
   readonly git: (row: TreeRowModel) => void;
   readonly trustScripts: (row: TreeRowModel) => void;
+  readonly toggleAddOnly: (row: TreeRowModel) => void;
   readonly closeCollection: (row: TreeRowModel) => void;
   readonly moveBy: (row: TreeRowModel, offset: -1 | 1) => void;
 }
@@ -48,6 +49,10 @@ export function menuItemsFor(
               : [item("Trust scripts…", actions.trustScripts)]),
             item("Export to Postman…", actions.exportPostman),
             item("Git…", actions.git),
+            item(
+              row.addOnly ? "Turn Off Add-Only" : "Turn On Add-Only",
+              actions.toggleAddOnly,
+            ),
             item("Close", actions.closeCollection),
           ]
         : [item("Close", actions.closeCollection)];

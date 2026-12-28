@@ -4,7 +4,7 @@
 //! are refused. `google/protobuf/*` comes from protox's bundled files. The compiler sees
 //! only the files loaded here ([`ConfinedResolver`]): it never touches the disk itself.
 
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -46,6 +46,8 @@ pub struct ConfinedSource {
     root: PathBuf,
     /// Relative to the root; `""` is the root itself.
     import_paths: Vec<String>,
+    /// Read instead of the disk, by lowercase path: file names may ignore case.
+    pending: HashMap<String, String>,
 }
 
 impl ConfinedSource {
@@ -56,6 +58,16 @@ impl ConfinedSource {
                 "There is no protos folder yet. Import a .proto file first.",
             ));
         }
+        Self::planned(root, import_paths, HashMap::new())
+    }
+
+    /// The protos folder as it will be once `pending` (texts by lowercase path) is written.
+    /// It need not exist yet.
+    pub fn planned(
+        root: &Path,
+        import_paths: &[String],
+        pending: HashMap<String, String>,
+    ) -> Result<Self, AppError> {
         let cleaned: Vec<String> = import_paths
             .iter()
             .map(|path| clean_import_path(path))
@@ -68,6 +80,7 @@ impl ConfinedSource {
         Ok(Self {
             root: root.to_path_buf(),
             import_paths,
+            pending,
         })
     }
 
@@ -100,6 +113,10 @@ fn clean_import_path(path: &str) -> Result<String, AppError> {
     }
 }
 
+fn too_large(name: &str) -> AppError {
+    AppError::invalid_input(format!("`{name}` is larger than 1 MiB."))
+}
+
 fn read_limited(path: &Path, name: &str) -> Result<String, AppError> {
     let unreadable = |source: std::io::Error| {
         AppError::new(
@@ -114,9 +131,7 @@ fn read_limited(path: &Path, name: &str) -> Result<String, AppError> {
         .read_to_end(&mut bytes)
         .map_err(unreadable)?;
     if bytes.len() > MAX_FILE_BYTES {
-        return Err(AppError::invalid_input(format!(
-            "`{name}` is larger than 1 MiB."
-        )));
+        return Err(too_large(name));
     }
     String::from_utf8(bytes)
         .map_err(|_| AppError::invalid_input(format!("`{name}` is not valid UTF-8.")))
@@ -131,6 +146,15 @@ impl ProtoSource for ConfinedSource {
         }
         for import_path in &self.import_paths {
             let rel = paths::join_rel(import_path, name);
+            if let Some(text) = self.pending.get(&rel.to_lowercase()) {
+                if text.len() > MAX_FILE_BYTES {
+                    return Err(too_large(name));
+                }
+                return Ok(Some(text.clone()));
+            }
+            if fsio::is_missing(&self.root) {
+                continue;
+            }
             let path = paths::resolve(&self.root, &rel).map_err(|_| outside(name))?;
             if fsio::entry_kind(&path) == Some(EntryKind::File) {
                 return read_limited(&path, name).map(Some);
@@ -172,7 +196,8 @@ impl Loaded {
         self.files.get(name).and_then(File::source)
     }
 
-    fn key(&self) -> String {
+    /// The same for the same entries and sources.
+    pub fn key(&self) -> String {
         let mut context = Context::new(&SHA256);
         let mut feed = |text: &str| {
             context.update(&(text.len() as u64).to_be_bytes());

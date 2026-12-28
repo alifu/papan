@@ -43,7 +43,7 @@ describe("api wrappers", () => {
 
     expect(commands.createCollection).toHaveBeenCalledWith("n");
     expect(commands.moveNode).toHaveBeenCalledWith("c", "p", "t", 2);
-    expect(commands.writeRequest).toHaveBeenCalledWith(loc, emptyContent());
+    expect(commands.writeRequest).toHaveBeenCalledWith(loc, emptyContent(), null);
     expect(commands.moveScratchToCollection).toHaveBeenCalledWith("s", "c", "f");
     expect(commands.listScratch).toHaveBeenCalledTimes(1);
   });

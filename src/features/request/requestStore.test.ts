@@ -46,7 +46,7 @@ describe("requestStore", () => {
     await state().load("t", loc);
     state().editUrl("t", "http://y");
     await state().save("t", loc);
-    expect(collections.writeRequest).toHaveBeenCalledWith(loc, expect.objectContaining({ url: "http://y" }));
+    expect(collections.writeRequest).toHaveBeenCalledWith(loc, expect.objectContaining({ url: "http://y" }), doc.content);
     expect(isDirty("t")).toBe(false);
 
     vi.mocked(collections.writeRequest).mockRejectedValueOnce({ code: "io", message: "disk" });
@@ -54,6 +54,29 @@ describe("requestStore", () => {
     await state().save("t", loc);
     expect(isDirty("t")).toBe(true);
     expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
+
+  it("keeps the response when only a request of a script was refused", async () => {
+    const error = { code: "unapproved_host", message: "Not sent.", detail: "https://a.test" } as const;
+    vi.mocked(api.sendRequestOutcome).mockResolvedValue({ meta, scripts: [], error, notices: ["skipped"] });
+    await state().load("t", loc);
+    await state().send("t", loc);
+    expect(state().byTab.t).toMatchObject({ response: meta, error: null, notices: ["skipped", "Not sent."] });
+  });
+
+  it("keeps the notices of skipped scripts", async () => {
+    vi.mocked(api.sendRequestOutcome).mockResolvedValue({ meta, scripts: [], error: null, notices: ["skipped"] });
+    await state().load("t", loc);
+    await state().send("t", loc);
+    expect(state().byTab.t.notices).toEqual(["skipped"]);
+  });
+
+  it("reloads the request when the backend refuses a dropped secret", async () => {
+    vi.mocked(api.sendRequestOutcome).mockRejectedValue({ code: "conflict", message: "changed", detail: null });
+    await state().load("t", loc);
+    await state().send("t", loc);
+    expect(collections.readRequest).toHaveBeenCalledTimes(2);
+    expect(state().byTab.t.error?.code).toBe("conflict");
   });
 
   it("remembers when a send started, so the elapsed time is real", async () => {
@@ -65,7 +88,7 @@ describe("requestStore", () => {
   });
 
   it("sends the draft with a request id, then stores the meta", async () => {
-    vi.mocked(api.sendRequestOutcome).mockResolvedValue({ meta, scripts: [], error: null });
+    vi.mocked(api.sendRequestOutcome).mockResolvedValue({ meta, scripts: [], error: null, notices: [] });
     await state().load("t", loc);
     state().editUrl("t", "http://y");
     await state().send("t", loc);
@@ -125,5 +148,80 @@ describe("requestStore", () => {
     await pending;
 
     expect(state().byTab.t).toBeUndefined();
+  });
+
+  describe("a change on disk under unsaved edits", () => {
+    const theirs = { name: "R", content: { ...doc.content, url: "http://theirs" } };
+    const conflict = { code: "conflict", message: "changed", detail: null };
+
+    const editThenOutsideChange = async () => {
+      await state().load("t", loc);
+      state().editUrl("t", "http://mine");
+      vi.mocked(collections.readRequest).mockResolvedValue(theirs);
+      await state().load("t", loc);
+    };
+
+    it("keeps the draft and the copy it was based on across a reload", async () => {
+      await editThenOutsideChange();
+
+      expect(state().byTab.t.draft?.url).toBe("http://mine");
+      expect(state().byTab.t.doc?.content).toEqual(doc.content);
+    });
+
+    it("shows the newer copy once the edit is reverted", async () => {
+      await editThenOutsideChange();
+      state().editUrl("t", "http://x?a=1");
+
+      expect(isDirty("t")).toBe(false);
+      expect(state().byTab.t.doc?.content.url).toBe("http://theirs");
+      expect(state().byTab.t.paramRows).toHaveLength(0);
+    });
+
+    it("asks instead of toasting when the save conflicts", async () => {
+      vi.mocked(collections.writeRequest).mockRejectedValue(conflict);
+      await editThenOutsideChange();
+      await state().save("t", loc);
+
+      expect(state().byTab.t.conflict).toBe(true);
+      expect(isDirty("t")).toBe(true);
+      expect(useToastStore.getState().toasts).toHaveLength(0);
+      state().dismissConflict("t");
+      expect(state().byTab.t.conflict).toBe(false);
+      expect(isDirty("t")).toBe(true);
+    });
+
+    it("removes a typed secret the disk copy lost, from the draft too", async () => {
+      const withToken = (token: string) => ({ ...doc, content: { ...doc.content, auth: { type: "bearer", token } as const } });
+      vi.mocked(collections.readRequest).mockResolvedValueOnce(withToken("typed"));
+      await state().load("t", loc);
+      state().editUrl("t", "http://mine");
+      vi.mocked(collections.readRequest).mockResolvedValueOnce(withToken(""));
+      await state().load("t", loc);
+
+      expect(state().byTab.t.draft).toMatchObject({ url: "http://mine", auth: { token: "" } });
+      expect(useToastStore.getState().toasts).toHaveLength(1);
+    });
+
+    it("Keep mine writes the draft without an expected copy", async () => {
+      vi.mocked(collections.writeRequest).mockRejectedValueOnce(conflict).mockResolvedValueOnce(null);
+      await editThenOutsideChange();
+      await state().save("t", loc);
+      await state().keepMine("t", loc);
+
+      expect(collections.writeRequest).toHaveBeenLastCalledWith(loc, expect.objectContaining({ url: "http://mine" }), null);
+      expect(state().byTab.t).toMatchObject({ conflict: false, draft: null });
+      expect(state().byTab.t.doc?.content.url).toBe("http://mine");
+    });
+
+    it("Load theirs drops the draft and shows the disk copy", async () => {
+      vi.mocked(collections.writeRequest).mockRejectedValueOnce(conflict);
+      await editThenOutsideChange();
+      await state().save("t", loc);
+      await state().loadTheirs("t", loc);
+
+      expect(state().byTab.t).toMatchObject({ conflict: false, draft: null });
+      expect(state().byTab.t.doc?.content.url).toBe("http://theirs");
+      expect(collections.writeRequest).toHaveBeenCalledTimes(1);
+    });
   });
 });

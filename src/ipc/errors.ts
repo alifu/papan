@@ -13,6 +13,8 @@ const FALLBACK_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   network: "The server could not be reached.",
   timeout: "The request timed out.",
   cancelled: "The request was cancelled.",
+  conflict: "This changed on disk since you opened it.",
+  unapproved_host: "Approve the host first.",
 };
 
 function isErrorCode(value: unknown): value is ErrorCode {
@@ -35,6 +37,9 @@ export function isAppError(value: unknown): value is AppError {
     detail === undefined || detail === null || typeof detail === "string";
   return isErrorCode(code) && typeof message === "string" && hasValidDetail;
 }
+
+/** True when a save was refused because the disk copy changed since it was loaded. */
+export const isConflict = (value: unknown): boolean => isAppError(value) && value.code === "conflict";
 
 /**
  * Text that is safe to show to the user for any thrown value.

@@ -58,14 +58,13 @@ impl Store {
         target: &ScriptTarget,
         scripts: &Scripts,
     ) -> Result<(), AppError> {
-        let id = collection_id(target);
-        let collection = self.collection(id)?;
-        let result = match target {
+        let _exclusive = self.exclusive()?;
+        self.approvals()
+            .inherit(&self.read_scripts(target)?, scripts)?;
+        self.change(collection_id(target), |collection| match target {
             ScriptTarget::Collection { .. } => collection.write_collection_scripts(scripts),
             ScriptTarget::Folder { path, .. } => collection.write_folder_scripts(path, scripts),
-        };
-        self.remember(id, &collection);
-        result
+        })
     }
 }
 

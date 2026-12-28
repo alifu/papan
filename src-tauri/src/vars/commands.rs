@@ -171,9 +171,10 @@ pub async fn write_variables(
     vars: State<'_, VarsState>,
     scope: VarScope,
     variables: Vec<VariableInput>,
+    expected: Option<Vec<Variable>>,
 ) -> VarsResult<Vec<Variable>> {
     blocking(&store, &vars, move |store, service| {
-        service.write_variables(store, &scope, &variables)
+        service.write_variables_if(store, &scope, &variables, expected.as_deref())
     })
     .await
 }

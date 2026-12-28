@@ -129,6 +129,16 @@
   font-weight: 400;
 }
 
+.tree-tag {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .tree-invalid .tree-label,
 .tree-missing .tree-label {
   color: var(--status-error);

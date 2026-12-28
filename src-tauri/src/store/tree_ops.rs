@@ -11,7 +11,9 @@ use super::model::{self, FolderFile, RequestFile};
 use super::paths::{self, FOLDER_FILE, REQUEST_SUFFIX};
 use super::protocol_model;
 use super::scan::arrange;
+use super::script_model::validate_scripts;
 use super::types::RequestKind;
+use super::types::Scripts;
 use crate::error::AppError;
 
 enum Content {
@@ -37,6 +39,17 @@ fn ensure_free(dest: &Path) -> Result<(), AppError> {
 
 impl Collection {
     pub fn create_folder(&self, parent_rel: &str, name: &str) -> Result<String, AppError> {
+        self.create_scripted_folder(parent_rel, name, &Scripts::default())
+    }
+
+    /// Like [`Collection::create_folder`], with the folder's scripts in the same write.
+    pub fn create_scripted_folder(
+        &self,
+        parent_rel: &str,
+        name: &str,
+        scripts: &Scripts,
+    ) -> Result<String, AppError> {
+        validate_scripts(FOLDER_FILE, scripts)?;
         let name = model::clean_name(name)?;
         if paths::segments(parent_rel)?.len() + 1 >= MAX_DEPTH {
             return Err(too_deep());
@@ -46,7 +59,8 @@ impl Collection {
         let dir = parent.join(&stem);
         ensure_free(&dir)?;
         fsio::create_dir(&dir)?;
-        write_folder_file(&dir, &FolderFile::default().with_name(&name))?;
+        let file = FolderFile::default().with_name(&name).with_scripts(scripts);
+        write_folder_file(&dir, &file)?;
         Ok(paths::join_rel(parent_rel, &stem))
     }
 
@@ -178,6 +192,17 @@ impl Collection {
         )?;
         Ok(paths::join_rel(target_rel, &new_entry))
     }
+}
+
+/// Takes a removed item out of its parent's `order`. A folder that stayed because it holds
+/// other files keeps its place.
+pub(super) fn forget_in_order(collection: &Collection, rel: &str) -> Result<(), AppError> {
+    let (parent_rel, entry) = paths::split_rel(rel);
+    let parent = collection.dir_at(parent_rel)?;
+    if fsio::entry_kind(&parent.join(entry)).is_some() {
+        return Ok(());
+    }
+    replace_in_order(&parent, entry, None)
 }
 
 /// Levels of folders from `dir` down (1 for a folder without subfolders), capped.

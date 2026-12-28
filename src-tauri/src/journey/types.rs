@@ -89,7 +89,7 @@ pub struct RunEvent {
     pub response: Option<ResponseSummary>,
     /// Variables the node set.
     pub vars: Vec<VarSet>,
-    /// Console lines of a Script node.
+    /// Console lines of a Script node; for a Request node, its scripts that did not run.
     pub console: Vec<String>,
     /// Steps taken so far.
     pub steps: u32,
@@ -105,6 +105,8 @@ pub struct RunSummary {
     pub steps: u32,
     pub failures: u32,
     pub message: String,
+    /// Hosts that got no secret because the user has not approved them.
+    pub unapproved_hosts: Vec<String>,
 }
 
 /// Emitted for each step of a running journey. TS: `events.journeyRunEvent`.

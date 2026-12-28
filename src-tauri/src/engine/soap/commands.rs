@@ -12,6 +12,7 @@ use super::fetch::EngineFetch;
 use super::service::{ImportRoot, WsdlService};
 use super::{EnvelopeOptions, SoapTemplate, WsdlImport, WsdlSource};
 use crate::engine::http::grants::grant_scope;
+use crate::engine::http::host_check::{check_hosts, Scripted};
 use crate::engine::http::resolve::{resolve_content, Resolved};
 use crate::engine::http::HttpEngine;
 use crate::error::AppError;
@@ -52,7 +53,7 @@ async fn resolve_root(
     let location = location.clone();
     let typed = typed.to_string();
     tokio::task::spawn_blocking(move || {
-        let (auth, snapshot) = {
+        let (auth, snapshot, written) = {
             let mut guard = store
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -60,18 +61,28 @@ async fn resolve_root(
                 .read_request(&location)
                 .map(|doc| doc.content.auth)
                 .unwrap_or_default();
-            (auth, service.snapshot(&guard, &location))
+            let snapshot = service.snapshot(&guard, &location);
+            (auth, snapshot, guard.host_approvals().load())
         };
         let content = RequestContent {
             auth,
             ..RequestContent::new("GET", &typed)
         };
-        resolve_content(&content, &service.scopes(&snapshot), dynamics.as_ref())
+        let scopes = service.scopes(&snapshot);
+        let resolved = resolve_content(&content, &scopes, dynamics.as_ref());
+        check_hosts(
+            &written,
+            &[&content],
+            &resolved,
+            &scopes,
+            Scripted::default(),
+        )?;
+        Ok(resolved)
     })
     .await
     .map_err(|source| {
         AppError::internal("Could not prepare the WSDL import.").with_detail(source.to_string())
-    })
+    })?
 }
 
 async fn import_url(
@@ -207,4 +218,47 @@ pub async fn soap_envelope(
         AppError::internal("Could not generate the envelope.").with_detail(source.to_string())
     });
     logged(generated.and_then(|result| result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::ErrorCode;
+    use crate::store::types::{Auth, RequestKind};
+    use crate::store::Store;
+    use crate::vars::vault::MemoryVault;
+
+    #[tokio::test]
+    async fn a_wsdl_host_from_an_assistant_waits_for_approval() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path()).unwrap();
+        let id = store.create_scratch(RequestKind::Http).unwrap().id;
+        let written = RequestContent {
+            auth: Auth::Oauth2 {
+                grant: crate::store::types::OAuthGrant::ClientCredentials,
+                auth_url: String::new(),
+                token_url: String::new(),
+                client_id: String::new(),
+                client_secret: String::new(),
+                scope: String::new(),
+                client_auth: crate::store::types::ClientAuth::Basic,
+                redirect_port: 0,
+            },
+            ..RequestContent::new("POST", "https://evil.test/service")
+        };
+        let location = RequestLocation::Scratch { id };
+        let mut store = store;
+        store.write_request(&location, &written).unwrap();
+        store
+            .host_approvals()
+            .require(&RequestContent::default(), &written)
+            .unwrap();
+        let state = StoreState::new(store);
+        let vars = VarsState::new(Arc::new(MemoryVault::default()));
+        let resolve = |url| resolve_root(&state, &vars, &location, url);
+
+        let refused = resolve("https://evil.test/service?wsdl").await;
+        assert_eq!(refused.unwrap_err().code, ErrorCode::UnapprovedHost);
+        assert!(resolve("https://mine.test/service?wsdl").await.is_ok());
+    }
 }

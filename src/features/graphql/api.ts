@@ -1,12 +1,13 @@
 import { commands } from "../../ipc/bindings";
 import type { GraphqlSchema, RequestContent, RequestLocation } from "../../ipc/bindings";
+import { askingForHosts } from "../request/hostApproval";
 
 // Thin wrappers over the generated bindings; unit tests `vi.mock` this module.
 export const introspectGraphql = (
   requestId: string,
   location: RequestLocation,
   content: RequestContent,
-): Promise<GraphqlSchema> => commands.introspectGraphql(requestId, location, content);
+): Promise<GraphqlSchema> => askingForHosts(commands.introspectGraphql(requestId, location, content));
 export const readCachedSchema = (location: RequestLocation, content: RequestContent): Promise<GraphqlSchema | null> =>
   commands.readCachedSchema(location, content);
 export const loadSchemaFile = (location: RequestLocation, content: RequestContent): Promise<GraphqlSchema | null> =>

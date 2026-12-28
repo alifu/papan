@@ -39,6 +39,12 @@ fn io_error(path: &Path, source: std::io::Error) -> AppError {
     AppError::from(source).with_detail(detail)
 }
 
+/// Whether nothing is at `path`. Unlike [`entry_kind`] being `None`, an entry that cannot be
+/// looked at is not missing.
+pub fn is_missing(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+}
+
 /// Kind of the entry at `path` (not following symlinks), or `None` when it does not exist.
 pub fn entry_kind(path: &Path) -> Option<EntryKind> {
     std::fs::symlink_metadata(path)
@@ -70,6 +76,17 @@ pub fn list_dir(path: &Path) -> Result<Vec<DirEntry>, AppError> {
         })
         .collect();
     Ok(listed)
+}
+
+/// Like [`list_dir`], and whether it left entries out: a caller about to move the whole
+/// folder must know about those too.
+pub fn list_dir_complete(path: &Path) -> Result<(Vec<DirEntry>, bool), AppError> {
+    let total = std::fs::read_dir(path)
+        .map_err(|source| io_error(path, source))?
+        .count();
+    let listed = list_dir(path)?;
+    let complete = listed.len() == total;
+    Ok((listed, complete))
 }
 
 /// Reads a regular file of at most [`MAX_FILE_BYTES`].
@@ -114,6 +131,17 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<WriteOutcome, AppErro
     temp.persist(target)
         .map_err(|error| io_error(target, error.error))?;
     Ok(WriteOutcome::Written)
+}
+
+/// Opens a file that is only ever locked, creating it if missing.
+pub fn open_lock_file(path: &Path) -> Result<std::fs::File, AppError> {
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|source| io_error(path, source))
 }
 
 /// Size and modification time of a regular file (not following symlinks).

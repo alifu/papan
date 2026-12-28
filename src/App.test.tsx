@@ -13,6 +13,7 @@ vi.mock("./ipc/bindings", () => ({
   },
   events: {
     collectionChanged: { listen: vi.fn().mockResolvedValue(() => {}) },
+    collectionsChanged: { listen: vi.fn().mockResolvedValue(() => {}) },
     webhookCaptured: { listen: vi.fn().mockResolvedValue(() => {}) },
     webhookStopped: { listen: vi.fn().mockResolvedValue(() => {}) },
     mockLogged: { listen: vi.fn().mockResolvedValue(() => {}) },

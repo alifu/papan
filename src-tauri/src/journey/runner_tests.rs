@@ -36,6 +36,7 @@ impl Fake {
                 status,
                 headers: vec![("X-Id".into(), "h1".into())],
                 body: body.into(),
+                notices: Vec::new(),
             }));
         self
     }

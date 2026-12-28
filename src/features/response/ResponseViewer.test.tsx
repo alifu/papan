@@ -47,6 +47,12 @@ describe("ResponseViewer", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Could not connect to x.");
   });
 
+  it("names the scripts that were skipped, next to the response", () => {
+    render(<ResponseViewer response={meta} error={null} sending={false} notices={["The pre-request script did not run."]} />);
+    expect(screen.getByText("The pre-request script did not run.")).toHaveAttribute("role", "status");
+    expect(screen.getByText("200 OK")).toBeInTheDocument();
+  });
+
   it("shows Cancelled for a cancelled send", () => {
     render(<ResponseViewer response={null} error={{ code: "cancelled", message: "x" }} sending={false} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Cancelled");

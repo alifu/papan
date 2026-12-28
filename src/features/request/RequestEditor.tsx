@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RequestLocation } from "../../ipc/bindings";
+import { ConflictDialog } from "../../ui/ConflictDialog";
 import { Icon } from "../../ui/icons";
 import { useTabsStore } from "../../shell/tabsStore";
 import { Tabs } from "../../ui/Tabs";
@@ -60,7 +61,8 @@ const locationKey = (loc: RequestLocation): string =>
 export function RequestEditor({ tabId, location }: RequestEditorProps) {
   const key = locationKey(location);
   const tab = useRequestStore((s) => s.byTab[tabId]);
-  const { load, edit, editUrl, editParams, save, send, cancel } = useRequestStore.getState();
+  const { load, edit, editUrl, editParams, save, send, cancel, keepMine, loadTheirs, dismissConflict } =
+    useRequestStore.getState();
   const variables = useEffectiveVariables(location);
   const grpcSchema = useGrpcStore((s) => s.byTab[tabId]?.schema ?? null);
   const proxyActive = useNetworkStore((s) => s.proxyMode === "custom");
@@ -134,6 +136,14 @@ export function RequestEditor({ tabId, location }: RequestEditorProps) {
         canCopy={!isWs && !isGrpc}
         onSave={() => void save(tabId, location)}
       />
+      {tab.conflict ? (
+        <ConflictDialog
+          subject="This request"
+          onKeepMine={() => void keepMine(tabId, location)}
+          onLoadTheirs={() => void loadTheirs(tabId, location)}
+          onClose={() => dismissConflict(tabId)}
+        />
+      ) : null}
       {isSubscription ? (
         <SubscriptionBar
           tabId={tabId}
@@ -269,6 +279,8 @@ export function RequestEditor({ tabId, location }: RequestEditorProps) {
             ) : null}
             {shown === "scripts" ? (
               <ScriptsEditor
+                owner={{ type: "request", location }}
+                saved={tab.doc?.content.scripts ?? content.scripts}
                 scripts={content.scripts}
                 phase={phase}
                 onPhase={setPhase}
@@ -291,7 +303,7 @@ export function RequestEditor({ tabId, location }: RequestEditorProps) {
       ) : isWs ? (
         <WsPanel tabId={tabId} location={location} content={content} variables={variables} onChange={(update) => edit(tabId, update)} />
       ) : (
-        <ResponseViewer response={tab.response} error={tab.error} sending={tab.sending} sentAt={tab.sentAt} scripts={tab.scripts} onInsertScriptLine={insertPostResponseLine} onRetry={sendRequest} />
+        <ResponseViewer response={tab.response} error={tab.error} sending={tab.sending} sentAt={tab.sentAt} scripts={tab.scripts} notices={tab.notices} onInsertScriptLine={insertPostResponseLine} onRetry={sendRequest} />
       )
         }
       />

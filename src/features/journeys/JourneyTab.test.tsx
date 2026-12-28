@@ -131,6 +131,7 @@ describe("JourneyTab", () => {
       steps: 2,
       failures: 0,
       message: "",
+      unapproved_hosts: [],
     });
     show();
     await screen.findByText("2 nodes");
@@ -222,7 +223,7 @@ describe("JourneyTab", () => {
         useJourneyStore.getState().handleEvent({ run_id: "r", collection_id: "c1", file: "signup.journey.yaml", event: { ...base, ...event } as never });
       send({ kind: "node_finished", node_id: "n2", status: "failed", message: "Boom.", steps: 1 });
       send({ kind: "run_finished", node_id: "", run_status: "failed", steps: 1 });
-      return { run_id: "r", status: "failed", steps: 1, failures: 1, message: "" };
+      return { run_id: "r", status: "failed", steps: 1, failures: 1, message: "", unapproved_hosts: [] };
     });
     show();
     await screen.findByText("2 nodes");

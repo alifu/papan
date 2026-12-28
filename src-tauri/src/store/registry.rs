@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::fsio;
 use crate::error::AppError;
 
-const REGISTRY_FILE: &str = "collections.json";
+pub(super) const REGISTRY_FILE: &str = "collections.json";
 const REGISTRY_VERSION: u32 = 1;
 /// Closed collections whose ids are remembered, so local values and secrets survive a
 /// close and reopen (plan 04 §3.3).
@@ -36,6 +36,19 @@ fn is_valid(entry: &RegistryEntry) -> bool {
     valid
 }
 
+/// The open and closed entries on disk; a missing file has none.
+fn read(file: &Path) -> Result<(Vec<RegistryEntry>, Vec<RegistryEntry>), AppError> {
+    if fsio::entry_kind(file).is_none() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let bytes = fsio::read_bounded(file)?;
+    let parsed: RegistryFile = serde_json::from_slice(&bytes).map_err(|source| {
+        AppError::invalid_input("collections.json is malformed.").with_detail(source.to_string())
+    })?;
+    let valid = |list: Vec<RegistryEntry>| list.into_iter().filter(is_valid).collect();
+    Ok((valid(parsed.collections), valid(parsed.closed)))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registry {
     file: PathBuf,
@@ -48,30 +61,21 @@ impl Registry {
     /// Loads the registry; a missing or malformed file counts as empty.
     pub fn load(app_data: &Path) -> Self {
         let file = app_data.join(REGISTRY_FILE);
-        let (entries, closed) = match fsio::entry_kind(&file) {
-            None => (Vec::new(), Vec::new()),
-            Some(_) => fsio::read_bounded(&file)
-                .and_then(|bytes| {
-                    serde_json::from_slice::<RegistryFile>(&bytes).map_err(|source| {
-                        AppError::invalid_input("collections.json is malformed.")
-                            .with_detail(source.to_string())
-                    })
-                })
-                .map(|parsed| {
-                    let valid =
-                        |list: Vec<RegistryEntry>| list.into_iter().filter(is_valid).collect();
-                    (valid(parsed.collections), valid(parsed.closed))
-                })
-                .unwrap_or_else(|error| {
-                    tracing::warn!(detail = ?error.detail, "{error} Starting with no collections.");
-                    (Vec::new(), Vec::new())
-                }),
-        };
+        let (entries, closed) = read(&file).unwrap_or_else(|error| {
+            tracing::warn!(detail = ?error.detail, "{error} Starting with no collections.");
+            (Vec::new(), Vec::new())
+        });
         Self {
             file,
             entries,
             closed,
         }
+    }
+
+    /// Picks up what another process saved. An unreadable file changes nothing.
+    pub fn reload(&mut self) -> Result<(), AppError> {
+        (self.entries, self.closed) = read(&self.file)?;
+        Ok(())
     }
 
     pub fn entries(&self) -> &[RegistryEntry] {
@@ -86,7 +90,9 @@ impl Registry {
     }
 
     /// Adds `path` (already canonical) unless it is open already; returns its entry.
+    /// Call this and [`Registry::remove`] with the store lock held.
     pub fn add(&mut self, path: &Path) -> Result<RegistryEntry, AppError> {
+        self.reload()?;
         if let Some(existing) = self.entries.iter().find(|entry| entry.path == path) {
             return Ok(existing.clone());
         }
@@ -112,6 +118,7 @@ impl Registry {
     }
 
     pub fn remove(&mut self, id: &str) -> Result<(), AppError> {
+        self.reload()?;
         let removed = self.find(id)?.clone();
         let entries = self
             .entries

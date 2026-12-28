@@ -12,6 +12,8 @@ use notify_debouncer_mini::{new_debouncer_opt, Config, DebounceEventResult, Debo
 use super::collection::REQUESTS_DIR;
 use super::environments::ENVIRONMENTS_DIR;
 use super::fsio::{self, EntryKind};
+use super::registry::REGISTRY_FILE;
+use super::removals::WATCHED_FILE as REMOVALS_FILE;
 use super::service::Store;
 use crate::error::AppError;
 
@@ -89,6 +91,61 @@ fn watch_new_subfolders(
     });
 }
 
+fn debounced(
+    handler: impl FnMut(DebounceEventResult) + Send + 'static,
+) -> Result<Debouncer<RecommendedWatcher>, AppError> {
+    let config = Config::default()
+        .with_timeout(DEBOUNCE)
+        .with_notify_config(notify::Config::default().with_follow_symlinks(false));
+    new_debouncer_opt::<_, RecommendedWatcher>(config, handler).map_err(watch_error)
+}
+
+/// Watches the app data folder for `collections.json`; `on_change` runs only when its
+/// entries differ from those the app has listed. `on_removals` runs when the list of
+/// pending removals was written.
+pub fn watch_registry(
+    app_data: &Path,
+    store: Arc<Mutex<Store>>,
+    on_change: impl Fn() + Send + 'static,
+    on_removals: impl Fn() + Send + 'static,
+) -> Result<CollectionWatcher, AppError> {
+    let handler = move |result: DebounceEventResult| {
+        let events = match result {
+            Ok(events) => events,
+            Err(error) => {
+                tracing::warn!(%error, "app data watcher error");
+                return;
+            }
+        };
+        let written = |name: &str| {
+            let name = std::ffi::OsStr::new(name);
+            events
+                .iter()
+                .any(|event| event.path.file_name() == Some(name))
+        };
+        if written(REMOVALS_FILE) {
+            on_removals();
+        }
+        if !written(REGISTRY_FILE) {
+            return;
+        }
+        let changed = store
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .refresh_registry();
+        if changed {
+            on_change();
+        }
+    };
+    let mut debouncer = debounced(handler)?;
+    debouncer
+        .watcher()
+        .watch(app_data, RecursiveMode::NonRecursive)
+        .map_err(watch_error)?;
+    let shared: Shared = Arc::new(Mutex::new(Some(debouncer)));
+    Ok(CollectionWatcher { _debouncer: shared })
+}
+
 /// Watches `root` and `environments/` (non-recursively) and `requests/` (recursively);
 /// a subfolder created later is watched from the first event that shows it. After each
 /// debounced burst the store's fingerprint for `id` is recomputed; `on_change(id)` runs
@@ -127,11 +184,7 @@ pub fn watch(
             on_change(&id);
         }
     };
-    let config = Config::default()
-        .with_timeout(DEBOUNCE)
-        .with_notify_config(notify::Config::default().with_follow_symlinks(false));
-    let mut debouncer =
-        new_debouncer_opt::<_, RecommendedWatcher>(config, handler).map_err(watch_error)?;
+    let mut debouncer = debounced(handler)?;
     let watcher = debouncer.watcher();
     watcher
         .watch(root, RecursiveMode::NonRecursive)

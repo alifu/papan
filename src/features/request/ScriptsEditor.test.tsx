@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Scripts } from "../../ipc/bindings";
 import { ScriptsEditor, type ScriptPhase } from "./ScriptsEditor";
 
+vi.mock("../collections/api");
 vi.mock("../../ui/code/CodeEditor", () => import("../../ui/code/CodeEditor.mock"));
 
 function Harness({ onChange }: { onChange: (s: Scripts) => void }) {
@@ -12,6 +13,8 @@ function Harness({ onChange }: { onChange: (s: Scripts) => void }) {
   const [phase, setPhase] = useState<ScriptPhase>("pre_request");
   return (
     <ScriptsEditor
+      owner={{ type: "shared", target: { scope: "collection", collection_id: "c1" } }}
+      saved={scripts}
       scripts={scripts}
       phase={phase}
       onPhase={setPhase}

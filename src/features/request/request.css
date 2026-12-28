@@ -301,6 +301,17 @@
   min-height: 0;
 }
 
+.scripts-approval {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.scripts-approval > p {
+  margin: 0;
+}
+
 .scripts-toolbar {
   display: flex;
   flex-wrap: wrap;

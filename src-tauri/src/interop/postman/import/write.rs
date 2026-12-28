@@ -52,7 +52,7 @@ pub fn write_new_collection(
     plan: &ImportPlan,
     options: &ImportOptions,
     parent: &Path,
-    store: &Store,
+    store: &mut Store,
 ) -> Result<Written, AppError> {
     let collection = plan.collection.as_ref().ok_or_else(|| {
         AppError::invalid_input("Pick a Postman collection to create a new collection.")
@@ -87,6 +87,7 @@ pub fn write_into_collection(
     store: &mut Store,
     id: &str,
 ) -> Result<Written, AppError> {
+    let _exclusive = store.exclusive()?;
     let target = store.collection(id)?;
     let mut report = Report::new();
     let mut made: Vec<PathBuf> = Vec::new();
@@ -345,23 +346,23 @@ fn merge(
 fn write_globals(
     plan: &ImportPlan,
     options: &ImportOptions,
-    store: &Store,
+    store: &mut Store,
     report: &mut Report,
 ) -> Result<(u32, SecretValues), AppError> {
     let Some(globals) = &plan.globals else {
         return Ok((0, SecretValues::default()));
     };
-    store.globals().and_then(|current| {
-        let (merged, secrets) = merge(
-            &current.variables,
-            globals,
-            options.globals_clash,
-            GLOBALS,
-            report,
-        );
-        let count = changed_count(&current.variables, &merged);
-        store.write_globals(merged).map(|()| (count, secrets))
-    })
+    let _exclusive = store.exclusive()?;
+    let current = store.globals()?;
+    let (merged, secrets) = merge(
+        &current.variables,
+        globals,
+        options.globals_clash,
+        GLOBALS,
+        report,
+    );
+    let count = changed_count(&current.variables, &merged);
+    store.write_globals(merged).map(|()| (count, secrets))
 }
 
 fn changed_count(before: &VarTable, after: &VarTable) -> u32 {

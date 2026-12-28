@@ -30,7 +30,8 @@ use crate::journey::types::JourneyRunEvent;
 use crate::mock::commands as mock;
 use crate::mock::types::{MockLogged, MockStopped};
 use crate::store::commands as store;
-use crate::store::types::CollectionChanged;
+use crate::store::removal_commands as removals;
+use crate::store::types::{CollectionChanged, CollectionsChanged, RemovalsChanged};
 use crate::vars::commands as vars;
 use crate::webhook::commands as webhook;
 use crate::webhook::types::{WebhookCaptured, WebhookStopped};
@@ -64,7 +65,15 @@ pub fn builder() -> Builder<tauri::Wry> {
             store::write_request,
             store::read_scripts,
             store::set_scripts_trusted,
+            store::set_add_only,
             store::write_scripts,
+            store::unapproved_scripts,
+            store::approve_script,
+            store::approve_hosts,
+            removals::pending_removals,
+            removals::remove_marked,
+            removals::reconfirm_removal,
+            removals::dismiss_removals,
             store::list_scratch,
             store::create_scratch,
             store::rename_scratch,
@@ -171,6 +180,8 @@ pub fn builder() -> Builder<tauri::Wry> {
         ])
         .events(collect_events![
             CollectionChanged,
+            CollectionsChanged,
+            RemovalsChanged,
             WsEvent,
             GrpcEvent,
             WebhookCaptured,

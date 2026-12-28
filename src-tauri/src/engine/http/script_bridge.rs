@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 
+use super::host_check::{check_hosts, Blocked, Scripted};
 use super::resolve::Resolved;
 use super::script_map::{content_of, script_response, with_secrets};
 use super::HttpEngine;
@@ -20,7 +21,9 @@ use crate::script::{
     CancelFlag, Limits, Redactor, Script, ScriptContext, ScriptEngine, ScriptErrorKind,
     ScriptPhase, ScriptReport, ScriptRequest, ScriptResponse, SendRequestBridge, StrayThreads,
 };
+use crate::store::host_approvals::WrittenHosts;
 use crate::store::types::{RequestContent, RequestLocation};
+use crate::vars::scopes::Scopes;
 
 /// Largest response body a script reads (plan 05 §4.2).
 pub const SCRIPT_BODY_BYTES: u64 = 5 * 1024 * 1024;
@@ -65,6 +68,11 @@ pub struct ChainRunner<'a> {
     pub redactor: Redactor,
     /// Secret values of the send's scopes: masked in whatever `pm.sendRequest` shows or logs.
     pub secrets: Vec<String>,
+    /// What an AI assistant wrote: `pm.sendRequest` goes there only once the user agrees.
+    pub hosts: WrittenHosts,
+    /// Whether the scripts can build an address from what the assistant wrote.
+    pub written_in_reach: bool,
+    pub blocked: Blocked,
     pub strays: StrayThreads,
     pub limits: Limits,
 }
@@ -118,6 +126,17 @@ impl ChainRunner<'_> {
         let id = uuid::Uuid::new_v4().to_string();
         let content = content_of(request, self.draft);
         let resolved = with_secrets(Resolved::unchanged(content), &self.secrets);
+        // The script had every variable and the response at hand, so any may be in the request.
+        let scripted = Scripted {
+            secret: true,
+            address: self.written_in_reach,
+        };
+        let typed = [&resolved.content];
+        let scopes = Scopes::default();
+        if let Err(error) = check_hosts(&self.hosts, &typed, &resolved, &scopes, scripted) {
+            self.blocked.note(&error);
+            return Err(error.message);
+        }
         let body_file = self.engine.unkept_body(&id).ok();
         let send = async {
             let meta = self

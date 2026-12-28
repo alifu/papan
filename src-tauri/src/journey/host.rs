@@ -11,13 +11,16 @@ use super::check::Sent;
 use super::data::{read_rows, Row};
 use super::runner::{Host, ScriptDone};
 use super::types::RunEvent;
+use crate::engine::http::host_check::{written_in_reach, Blocked};
 use crate::engine::http::mask::mask_secrets;
 use crate::engine::http::script_bridge::{read_capped, ChainRunner};
+use crate::engine::http::script_map::scopes_after;
 use crate::engine::http::scripted::{run_send_tracked, SendDeps};
 use crate::script::{
     Layers, Limits, Redactor, Script, ScriptContext, ScriptPhase, ScriptRequest, ScriptResponse,
 };
 use crate::store::types::{RequestContent, RequestKind, RequestLocation};
+use crate::vars::scopes::Scopes;
 
 /// Sends the events of a run somewhere (the webview).
 pub type Emit = Box<dyn Fn(RunEvent) + Send + Sync>;
@@ -46,6 +49,7 @@ pub struct EngineHost<'a> {
     /// Secret values the sends found beyond `secrets` (folder and request variables, secrets
     /// a script wrote); masked from then on.
     learned: Mutex<Vec<String>>,
+    blocked: Blocked,
 }
 
 impl<'a> EngineHost<'a> {
@@ -68,7 +72,13 @@ impl<'a> EngineHost<'a> {
             emit,
             current,
             learned: Mutex::new(Vec::new()),
+            blocked: Blocked::default(),
         }
+    }
+
+    /// Hosts that the run was not allowed to send a secret to.
+    pub fn unapproved_hosts(&self) -> Vec<String> {
+        self.blocked.hosts()
     }
 
     fn location(&self, path: &str) -> RequestLocation {
@@ -143,9 +153,17 @@ impl Host for EngineHost<'_> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .extend(seen);
-        let outcome = outcome.map_err(|error| (self.redactor())(&error.message))?;
-        if let Some(error) = outcome.error {
-            return Err((self.redactor())(&error.message));
+        let outcome = outcome.map_err(|error| {
+            self.blocked.note(&error);
+            (self.redactor())(&error.message)
+        })?;
+        let failed = |why: &str| {
+            let lines = std::iter::once(why).chain(outcome.notices.iter().map(String::as_str));
+            (self.redactor())(&lines.collect::<Vec<_>>().join(" "))
+        };
+        if let Some(error) = &outcome.error {
+            self.blocked.note(error);
+            return Err(failed(&error.message));
         }
         let Some(meta) = outcome.meta else {
             let why = outcome
@@ -153,7 +171,7 @@ impl Host for EngineHost<'_> {
                 .iter()
                 .find_map(|report| report.error.as_ref().map(|error| error.message.clone()))
                 .unwrap_or_else(|| "A script stopped the request.".into());
-            return Err((self.redactor())(&why));
+            return Err(failed(&why));
         };
         let body = match self.deps.engine.body_file(&id) {
             Ok(path) => read_capped(&path).await,
@@ -167,6 +185,7 @@ impl Host for EngineHost<'_> {
                 .map(|header| (header.name.clone(), header.value.clone()))
                 .collect(),
             body: String::from_utf8_lossy(&body).into_owned(),
+            notices: outcome.notices,
         })
     }
 
@@ -182,11 +201,22 @@ impl Host for EngineHost<'_> {
                     .into(),
             );
         }
+        let (unapproved, hosts) = {
+            let store = self.deps.store.lock_store();
+            (store.approvals().load(), store.host_approvals().load())
+        };
+        if unapproved.blocks(source) {
+            return Err("This script did not run: you have not approved it, or Papan cannot read which scripts are approved.".into());
+        }
         let id = uuid::Uuid::new_v4().to_string();
         let run = self.deps.engine.script_run(&id);
         self.set_current(Some(id));
         let location = self.location("");
         let draft = RequestContent::default();
+        let mut layers = Layers::default();
+        layers.runtime.values.clone_from(vars);
+        let mut context = ScriptContext::new(layers, ScriptRequest::default());
+        let readable = scopes_after(&Scopes::default(), &context);
         let runner = ChainRunner {
             engine: self.deps.engine,
             location: &location,
@@ -194,12 +224,12 @@ impl Host for EngineHost<'_> {
             cancel: run.flag.clone(),
             redactor: self.redactor(),
             secrets: self.secrets.clone(),
+            written_in_reach: written_in_reach(&hosts, &draft, &readable),
+            hosts,
+            blocked: Blocked::default(),
             strays: run.strays.clone(),
             limits: Limits::default(),
         };
-        let mut layers = Layers::default();
-        layers.runtime.values.clone_from(vars);
-        let mut context = ScriptContext::new(layers, ScriptRequest::default());
         context.response = last.map(|sent| ScriptResponse {
             code: u32::from(sent.status),
             status: String::new(),
@@ -212,6 +242,10 @@ impl Host for EngineHost<'_> {
             .run(ScriptPhase::PostResponse, scripts, context)
             .await;
         self.set_current(None);
+        if let Some(error) = runner.blocked.error() {
+            self.blocked.note(&error);
+            return Err(error.message);
+        }
         if let Some(error) = report.error {
             return Err((self.redactor())(&error.message));
         }

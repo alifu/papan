@@ -117,6 +117,11 @@ impl Collection {
 
     /// Creates an environment named `name`; returns its stem.
     pub fn create_env(&self, name: &str) -> Result<String, AppError> {
+        self.create_env_with(name, VarTable::new())
+    }
+
+    /// Like [`Collection::create_env`], with its variables in the same write.
+    pub fn create_env_with(&self, name: &str, variables: VarTable) -> Result<String, AppError> {
         let name = model::clean_name(name)?;
         let existing = self.env_stems();
         if existing.len() >= MAX_ENVIRONMENTS {
@@ -134,7 +139,11 @@ impl Collection {
             .map(|entry| entry.name)
             .collect();
         let env = paths::unique_stem(&paths::slugify(&name), &siblings)?;
-        self.write_env(&env, &EnvFile::new(name))?;
+        let file = EnvFile {
+            variables,
+            ..EnvFile::new(name)
+        };
+        self.write_env(&env, &file)?;
         Ok(env)
     }
 

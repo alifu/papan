@@ -86,7 +86,7 @@ fn collection_secrets_stay_in_memory_and_out_of_the_folder() {
 }
 
 #[test]
-fn an_outside_edit_drops_the_remembered_secrets() {
+fn an_outside_host_change_drops_the_remembered_secrets() {
     let mut f = fixture();
     let (_, location) = collection(&mut f);
     f.store.write_request(&location, &secret_content()).unwrap();

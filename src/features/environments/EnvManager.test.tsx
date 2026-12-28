@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Variable } from "../../ipc/bindings";
+import * as collections from "../collections/api";
 import * as api from "./api";
 import { EnvManager } from "./EnvManager";
 import { useEnvStore } from "./envStore";
@@ -15,6 +16,7 @@ const v = (over: Partial<Variable>): Variable => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(collections.subscribeCollectionChanged).mockResolvedValue(() => {});
   useEnvStore.setState(useEnvStore.getInitialState(), true);
   useEnvStore.setState({
     byCollection: { c1: { environments: [{ env: "dev", name: "Dev", invalid: false }], selected: null } },
@@ -47,6 +49,7 @@ describe("EnvManager", () => {
     expect(api.writeVariables).toHaveBeenCalledWith(
       { scope: "global" },
       [expect.objectContaining({ name: "a", previous_name: "a", value: "9" })],
+      [v({})],
     );
   });
 
@@ -76,6 +79,7 @@ describe("EnvManager", () => {
     expect(api.writeVariables).toHaveBeenCalledWith(
       { scope: "environment", collection_id: "c1", env: "dev" },
       [expect.objectContaining({ secret: true, value: "", secret_edit: { op: "set", value: "s3cret" } })],
+      [v({ name: "token", value: "", secret: true, has_secret: true })],
     );
   });
 
@@ -150,5 +154,61 @@ describe("EnvManager", () => {
     open();
     expect(screen.getByText("Session only.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Reset secret storage" })).not.toBeInTheDocument();
+  });
+
+  const conflict = { code: "conflict", message: "changed", detail: null };
+
+  const editAndConflict = async () => {
+    vi.mocked(api.writeVariables).mockRejectedValueOnce(conflict);
+    open();
+    const value = await screen.findByLabelText("Variable value 1");
+    await userEvent.type(value, "9");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("dialog", { name: "Changed on disk" });
+    return value;
+  };
+
+  it("Keep mine saves over the newer copy", async () => {
+    await editAndConflict();
+    await userEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+
+    expect(api.writeVariables).toHaveBeenLastCalledWith(
+      { scope: "global" },
+      [expect.objectContaining({ value: "19" })],
+      null,
+    );
+    expect(screen.queryByRole("dialog", { name: "Changed on disk" })).toBeNull();
+    expect(screen.getByLabelText("Variable value 1")).toHaveValue("19");
+  });
+
+  it("Load theirs reads the scope again and drops the edit", async () => {
+    await editAndConflict();
+    vi.mocked(api.readVariables).mockResolvedValue([v({ value: "theirs" })]);
+    await userEvent.click(screen.getByRole("button", { name: "Load theirs" }));
+
+    expect(await screen.findByDisplayValue("theirs")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Changed on disk" })).toBeNull();
+    expect(api.writeVariables).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads a clean table after an outside change, but not an edited one", async () => {
+    let changed: (id: string) => void = () => {};
+    vi.mocked(collections.subscribeCollectionChanged).mockImplementation(async (onChange) => {
+      changed = onChange;
+      return () => {};
+    });
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Collection variables" }));
+    await screen.findByDisplayValue("1");
+
+    vi.mocked(api.readVariables).mockResolvedValue([v({ value: "2" })]);
+    act(() => changed("c1"));
+    expect(await screen.findByDisplayValue("2")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Variable value 1"), "0");
+    vi.mocked(api.readVariables).mockResolvedValue([v({ value: "3" })]);
+    act(() => changed("c1"));
+    await act(async () => {});
+    expect(screen.getByLabelText("Variable value 1")).toHaveValue("20");
   });
 });
