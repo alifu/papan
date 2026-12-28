@@ -120,6 +120,16 @@ impl Collection {
         self.create_env_with(name, VarTable::new())
     }
 
+    /// The stem that a new environment called `name` gets.
+    pub fn new_env_stem(&self, name: &str) -> Result<String, AppError> {
+        let siblings: Vec<String> = fsio::list_dir(&self.environments_dir())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect();
+        paths::unique_stem(&paths::slugify(&model::clean_name(name)?), &siblings)
+    }
+
     /// Like [`Collection::create_env`], with its variables in the same write.
     pub fn create_env_with(&self, name: &str, variables: VarTable) -> Result<String, AppError> {
         let name = model::clean_name(name)?;
@@ -133,12 +143,7 @@ impl Collection {
         if fsio::entry_kind(&dir).is_none() {
             fsio::create_dir(&dir)?;
         }
-        let siblings: Vec<String> = fsio::list_dir(&dir)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|entry| entry.name)
-            .collect();
-        let env = paths::unique_stem(&paths::slugify(&name), &siblings)?;
+        let env = self.new_env_stem(&name)?;
         let file = EnvFile {
             variables,
             ..EnvFile::new(name)

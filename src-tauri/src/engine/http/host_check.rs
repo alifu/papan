@@ -9,10 +9,10 @@ use url::Url;
 use super::resolve::Resolved;
 use super::send_guard::undefined_in_host;
 use crate::error::{AppError, ErrorCode};
-use crate::mcp::hides_variable;
+use crate::mcp::{hides_variable, holds_literal};
 use crate::store::host_approvals::{parsed_url, sent_names, unreadable, WrittenHosts};
 use crate::store::host_guard::{as_parsed, target};
-use crate::store::types::{Auth, RequestContent, RequestKind};
+use crate::store::types::{Auth, Body, RequestContent, RequestKind, Scripts};
 use crate::vars::scopes::{Scopes, Value};
 use crate::vars::template::names;
 use crate::vars::types::VarSource;
@@ -154,14 +154,39 @@ pub fn address_changed(old: (&RequestContent, &Scopes), new: (&RequestContent, &
     })
 }
 
-/// Whether the request takes a secret with it. An open WebSocket or gRPC stream gets more
+/// Whether a secret is typed in `content` itself. Its post-response script is not sent.
+fn has_typed_secret(content: &RequestContent) -> bool {
+    holds_literal(&RequestContent {
+        scripts: Scripts {
+            post_response: String::new(),
+            ..content.scripts.clone()
+        },
+        ..content.clone()
+    })
+}
+
+/// Whether a file the user picked is uploaded.
+fn sends_file(body: &Body) -> bool {
+    let is_set = |file: &Option<String>| file.as_ref().is_some_and(|path| !path.is_empty());
+    match body {
+        Body::Binary { file } => is_set(file),
+        Body::Multipart { parts } => parts.iter().any(|part| part.enabled && is_set(&part.file)),
+        _ => false,
+    }
+}
+
+/// Whether the request takes a secret, or a file of the user, with it. An open WebSocket or gRPC stream gets more
 /// messages later, and an OAuth token is a secret whatever the request says.
 fn carries_secret(typed: &[&RequestContent], resolved: &Resolved, scopes: &Scopes) -> bool {
     let content = &resolved.content;
     !resolved.secret_values.is_empty()
         || matches!(content.kind, RequestKind::Ws | RequestKind::Grpc)
         || matches!(content.auth, Auth::Oauth2 { .. })
-        || typed.iter().any(|content| sends_unshown(content, scopes))
+        || sends_file(&content.body)
+        || has_typed_secret(content)
+        || typed
+            .iter()
+            .any(|content| has_typed_secret(content) || sends_unshown(content, scopes))
 }
 
 pub fn unapproved(hosts: &[String]) -> AppError {

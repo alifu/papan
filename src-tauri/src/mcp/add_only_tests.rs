@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use super::tests::{args, fixture, Fixture};
 use super::*;
 use crate::error::{AppError, ErrorCode};
+use crate::journey::model::{Journey, JourneyNode, NodeType};
 use crate::mcp::removal::mark_for_removal;
 use crate::mcp::rescan::compare_endpoints;
 use crate::mcp::write_env::{create_environment, set_variables, update_environment};
@@ -247,6 +248,33 @@ fn a_new_script_cannot_stop_an_existing_one_from_running() {
 }
 
 #[test]
+fn a_new_script_cannot_stop_an_existing_journey_script() {
+    let f = fixture();
+    let journey = Journey {
+        name: "Signup".into(),
+        nodes: vec![JourneyNode {
+            script: "pm.variables.set('a', 1)".into(),
+            ..JourneyNode::new("s", NodeType::Script)
+        }],
+        ..Journey::default()
+    };
+    crate::journey::disk::write(&f.dir.path().join("demo"), None, &journey).unwrap();
+    let copy = |name: &str| {
+        create_request(
+            &f.app(),
+            args(json!({"collection_id": f.id, "name": name, "kind": "http",
+                "content": {"scripts": {"pre_request": "pm.variables.set('a',  1)"}}})),
+        )
+    };
+    switch(&f, true);
+
+    refused(copy("Copy"));
+
+    switch(&f, false);
+    copy("Copy").unwrap();
+}
+
+#[test]
 fn refuses_protos_that_change_what_exists() {
     let f = fixture();
     protos(&f, "g.proto", PROTO, false).unwrap();
@@ -282,6 +310,36 @@ fn a_new_environment_cannot_take_over_a_stale_selection() {
         &f.app(),
         args(json!({"collection_id": f.id, "name": "Gone"})),
     ));
+}
+
+#[test]
+fn a_new_environment_is_checked_by_the_file_name_it_gets() {
+    let f = existing();
+    switch(&f, false);
+    // Its file stays `dev`, so a new "Dev" becomes `dev-2`.
+    update_environment(
+        &f.app(),
+        args(json!({"collection_id": f.id, "env": "dev", "name": "Other"})),
+    )
+    .unwrap();
+    switch(&f, true);
+    let select = |env: &str| {
+        let mut state = crate::vars::local::load(&f.app(), &f.id).unwrap();
+        state.selected_env = Some(env.into());
+        crate::vars::local::save(&f.app(), &f.id, &state).unwrap();
+    };
+    let create = || {
+        create_environment(
+            &f.app(),
+            args(json!({"collection_id": f.id, "name": "Dev"})),
+        )
+    };
+
+    select("dev-2");
+    refused(create());
+    // The selected environment exists, so the new one does not replace it.
+    select("dev");
+    assert_eq!(create().unwrap()["env"], "dev-2");
 }
 
 #[test]

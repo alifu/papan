@@ -3,6 +3,7 @@
 //! Call these with the store lock held.
 
 use crate::error::AppError;
+use crate::journey::disk as journeys;
 use crate::store::add_only::refusal;
 use crate::store::approvals::same_script;
 use crate::store::env_model::VarTable;
@@ -50,7 +51,7 @@ pub(super) fn check_new_environment(store: &Store, id: &str, name: &str) -> Resu
         return Ok(());
     }
     let selected = local::load(store.app_data(), id)?.selected_env;
-    if selected.is_some_and(|selected| selected == crate::store::paths::slugify(name)) {
+    if selected == Some(store.collection(id)?.new_env_stem(name)?) {
         return Err(refusal(
             "create an environment that Papan would select at once (use another name)",
         ));
@@ -86,6 +87,23 @@ fn scripts_of(
     Ok(())
 }
 
+/// The scripts of the journeys that can run.
+fn journey_scripts(store: &Store, id: &str) -> Result<Vec<Scripts>, AppError> {
+    let root = store.collection_root(id)?;
+    let usable = journeys::list(&root)
+        .into_iter()
+        .filter(|journey| journey.error.is_none());
+    let mut found = Vec::new();
+    for journey in usable {
+        let nodes = journeys::read(&root, &journey.file)?.nodes;
+        found.extend(nodes.into_iter().map(|node| Scripts {
+            pre_request: node.script,
+            ..Scripts::default()
+        }));
+    }
+    Ok(found)
+}
+
 /// Scripts are approved by their text, wherever they are. So a new script with the text of
 /// a running one in an add-only collection would stop that one: refused.
 pub(super) fn check_new_scripts(
@@ -116,6 +134,7 @@ pub(super) fn check_new_scripts(
             collection_id: id.clone(),
         })?);
         scripts_of(store, &id, &tree.children, &mut existing)?;
+        existing.extend(journey_scripts(store, &id)?);
     }
     let approvals = store.approvals().load();
     let stops_one = existing

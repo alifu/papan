@@ -262,6 +262,54 @@ fn turning_off_the_certificate_check_waits_even_for_an_approved_host() {
     );
 }
 
+/// `content` after the user switched the certificate check in the app.
+fn toggled(content: &RequestContent) -> RequestContent {
+    let mut toggled = content.clone();
+    toggled.settings.verify_tls = !content.settings.verify_tls;
+    toggled
+}
+
+#[test]
+fn switching_the_certificate_check_does_not_release_a_templated_host() {
+    let f = fixture();
+    user_variables(&f);
+    let changes = [
+        json!({"url": "https://{{$guid}}.evil.test"}),
+        json!({"url": "https://{{$guid}}.bad.test", "settings": {"verify_tls": false}}),
+    ];
+    for change in changes {
+        let path = user_request(&f, &bearer("{{base}}"));
+        update(&f, &path, change);
+        let content = saved(&f, &path);
+
+        assert_eq!(waiting_for(&f, &content).len(), 1);
+        assert_eq!(waiting_for(&f, &toggled(&content)).len(), 1);
+    }
+
+    // The assistant left the address and added the secret.
+    let public = RequestContent::new("GET", "https://{{$guid}}.public.test");
+    let path = user_request(&f, &public);
+    update(
+        &f,
+        &path,
+        json!({"headers": [{"name": "X-Key", "value": "{{token}}"}]}),
+    );
+    assert_eq!(waiting_for(&f, &toggled(&saved(&f, &path))).len(), 1);
+}
+
+#[test]
+fn turning_the_certificate_check_on_again_releases_the_users_own_address() {
+    let f = fixture();
+    user_variables(&f);
+    let path = user_request(&f, &bearer("{{base}}"));
+
+    update(&f, &path, json!({"settings": {"verify_tls": false}}));
+
+    let content = saved(&f, &path);
+    assert_eq!(waiting_for(&f, &content).len(), 1);
+    assert!(waiting_for(&f, &toggled(&content)).is_empty());
+}
+
 #[test]
 fn a_secret_added_to_a_request_waits_for_its_host() {
     let f = fixture();

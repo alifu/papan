@@ -7,7 +7,7 @@
 //! covers hosts that change with an environment, a dynamic variable or a script. The MCP
 //! tools can only add to the list; approving is an app command.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -148,24 +148,27 @@ fn sends_more(old: &RequestContent, new: &RequestContent) -> bool {
     !sent_names(new).is_subset(&sent_names(old)) || (oauth(new) && !oauth(old))
 }
 
-/// The addresses of `new` that `old` did not send the same things to.
+/// The addresses of `new` that `old` did not send the same things to. A new one is listed
+/// with and without the TLS check, so that switching the check does not release it.
 fn request_keys(old: &RequestContent, new: &RequestContent) -> BTreeSet<String> {
-    let addresses = |content: &RequestContent| -> BTreeMap<String, String> {
-        let verify = content.settings.verify_tls;
-        let all = targets(content).into_iter().filter(|t| !t.is_empty());
-        all.map(|target| (target_key(&target, verify), target))
-            .collect()
+    let sends_more = sends_more(old, new);
+    let (was_verified, verify) = (old.settings.verify_tls, new.settings.verify_tls);
+    let known: BTreeSet<String> = targets(old)
+        .iter()
+        .map(|target| target_key(target, was_verified))
+        .collect();
+    let keys_of = |target: String| {
+        let is_new = sends_more || !known.contains(&target_key(&target, was_verified));
+        let checks = match (is_new, verify == was_verified) {
+            (true, _) => vec![true, false],
+            (false, false) => vec![verify],
+            (false, true) => return Vec::new(),
+        };
+        let keys = checks.into_iter().map(|check| target_key(&target, check));
+        keys.chain(key_of_host(&target)).collect()
     };
-    let known = if sends_more(old, new) {
-        BTreeMap::new()
-    } else {
-        addresses(old)
-    };
-    addresses(new)
-        .into_iter()
-        .filter(|(key, _)| !known.contains_key(key))
-        .flat_map(|(key, target)| key_of_host(&target).into_iter().chain([key]))
-        .collect()
+    let all = targets(new).into_iter().filter(|t| !t.is_empty());
+    all.flat_map(keys_of).collect()
 }
 
 fn entry_keys(name: &str, entry: &VarEntry, current: Option<&Values>) -> Vec<String> {

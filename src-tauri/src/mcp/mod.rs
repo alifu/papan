@@ -26,4 +26,5 @@ mod write_protos;
 mod write_scripts;
 
 pub(crate) use mask::hides_variable;
+pub(crate) use merge::holds_literal;
 pub use server::run_stdio;

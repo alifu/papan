@@ -83,7 +83,7 @@ pub(super) fn merge(disk: &RequestContent, patch: &ContentPatch) -> Result<Merge
 }
 
 /// Sections that a newer Papan made may hold secrets that cannot be seen here.
-pub(super) fn holds_literal(content: &RequestContent) -> bool {
+pub(crate) fn holds_literal(content: &RequestContent) -> bool {
     content.auth == Auth::Unsupported
         || content.body == Body::Unsupported
         || is_hidden(&mask::content(content))

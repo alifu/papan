@@ -79,8 +79,8 @@ While it is on, the assistant may create folders, requests, environments, variab
 - `set_variables` for a name that already exists where it is set, or that would shadow or be shadowed: a globals or collection variable, and for a collection variable also any environment's. A name that only another environment has is allowed.
 - `write_protos` that replaces a file with other content, or changes what a saved request compiles to.
 - `mark_for_removal`. Items listed before stay in Pending removals.
-- A new script with the same text as a running one in an add-only collection, because approval goes by text and would stop the existing one.
-- A new environment named like one that Papan still has selected although its file is gone.
+- A new script with the same text as a running one (also a journey's) in an add-only collection, because approval goes by text and would stop the existing one.
+- A new environment whose file would take the name of one that Papan still has selected although its file is gone.
 
 `list_collections` and `compare_endpoints` report `add_only`. A new request or environment can still make Papan ask you to approve a host before an existing request sends a secret to it (see below). The request itself does not change.
 
@@ -94,7 +94,7 @@ The assistant cannot send requests, trust collections or approve anything. These
 
 **Scripts.** Every script the assistant writes or changes stays off until you open it under **Scripts** and press **Approve script**. Until then, Send and journeys skip it and say so. Moving, renaming or copying the script does not turn it on, and any later change by the assistant needs your approval again. An approval is for the exact text, so a change of only spaces or line breaks needs a new one too. The list of unapproved scripts is `unapproved-scripts.json` in Papan's app data, not in the collection; while it cannot be read, no script runs. Scripts in an untrusted (cloned) collection do not run until you trust the collection. The assistant cannot turn disabled scripts on.
 
-**New hosts.** When the assistant sets or changes where a request goes, Papan asks you to approve the host before anything that can carry a secret is sent there. That covers a secret variable, a plain variable the assistant cannot see (hidden by its name or value, a local value, or a global), an OAuth token, or anything a script or journey adds. It covers the request, subscription and OAuth addresses, the variables in them, turning the TLS check off, and an address a script builds while something the assistant wrote is in scope. Send, `pm.sendRequest`, journeys, subscriptions, WebSocket, gRPC, OAuth, and schema and WSDL downloads all wait. The dialog shows the resolved scheme, host and port; press **Approve host**, then send again.
+**New hosts.** When the assistant sets or changes where a request goes, Papan asks you to approve the host before anything that can carry a secret is sent there. That covers a secret variable, a plain variable the assistant cannot see (hidden by its name or value, a local value, or a global), a secret typed into the request itself (in its auth, headers, URL, body or pre-request script; anything the tools show as `<hidden>`), a file you picked for a binary body or a multipart part, an OAuth token, or anything a script or journey adds. A WebSocket or gRPC request always waits. It covers the request, subscription and OAuth addresses, the variables in them, turning the TLS check off (an address the assistant wrote waits with the check on or off), and an address a script builds while something the assistant wrote is in scope. Send, `pm.sendRequest`, journeys, subscriptions, WebSocket, gRPC, OAuth, and schema and WSDL downloads all wait. The dialog shows the resolved scheme, host and port; press **Approve host**, then send again.
 
 - An approval is for that host, for every request and every secret, so approve only addresses you know.
 - A host the assistant uses for the first time asks once, even if you already use it yourself.
@@ -104,7 +104,7 @@ The assistant cannot send requests, trust collections or approve anything. These
 
 **Removals.** `mark_for_removal` adds items to **Pending removals** above the collections. Each shows its path on disk and how many requests and environments it holds. An item that changed since it was marked shows what changed; press **Confirm change** before you can select it. Nothing is selected for you. What you select and confirm with **Move to Trash** goes to the system Trash (on macOS, restore it by dragging it back; Finder's "Put Back" may not be offered). **Keep** takes an item off the list. The assistant can only add to the list.
 
-- Only Papan's files are moved: the collection file, requests, folder settings, environments, `.proto` files, journeys and mocks. A folder or collection that holds other files stays, with those files in it. Symlinks are never followed or moved. Proto files are never moved.
+- Only Papan's files are moved: the collection file, requests, folder settings, environments, journeys and mocks. A folder or collection that holds other files stays, with those files in it. Symlinks are never followed or moved. `.proto` files count as other files, because Papan cannot tell which ones it wrote: they are never moved.
 - Only collections open in Papan are touched; a removed collection is also closed.
 
 ## How secrets are handled
