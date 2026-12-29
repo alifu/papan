@@ -129,6 +129,7 @@ describe("CollectionsPanel", () => {
       "Scripts…",
       "Export to Postman…",
       "Git…",
+      "Turn On Add-Only",
       "Close",
     ]);
     expect(await labels("auth")).toEqual([

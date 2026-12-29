@@ -74,6 +74,7 @@ impl VarsService {
         writes: &[&ScriptWrite],
         secrets: &[String],
     ) -> Result<Vec<String>, AppError> {
+        let _exclusive = store.exclusive()?;
         let old = self.load_scope(store, scope)?;
         let mut planned = Planned {
             table: old.table.clone(),

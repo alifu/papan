@@ -135,4 +135,25 @@ describe("RequestEditor scripts", () => {
     expect(tab?.draft?.scripts).toEqual({ enabled: true, pre_request: "", post_response: "a" });
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
+
+  it("asks what to do when a save conflicts, and either choice closes the prompt", async () => {
+    vi.mocked(collections.writeRequest).mockRejectedValue({ code: "conflict", message: "changed", detail: null });
+    const url = await open();
+    await userEvent.type(url, "z");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("dialog", { name: "Changed on disk" })).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Load theirs" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("URL")).toHaveValue("http://x/json?a=1");
+
+    await userEvent.type(screen.getByLabelText("URL"), "y");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    vi.mocked(collections.writeRequest).mockResolvedValue(null);
+    await userEvent.click(await screen.findByRole("button", { name: "Keep mine" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
 });

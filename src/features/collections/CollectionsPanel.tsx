@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { RequestKind, ScriptTarget } from "../../ipc/bindings";
 import { useDialogsStore } from "../../shell/dialogsStore";
 import { useTabsStore } from "../../shell/tabsStore";
+import { PendingRemovals } from "../removals/PendingRemovals";
 import { Icon } from "../../ui/icons";
 import { Menu } from "../../ui/Menu";
 import { reportError } from "../../ui/toastStore";
@@ -112,11 +113,21 @@ export function CollectionsPanel({ children }: { readonly children?: ReactNode }
     }
   };
 
+  const toggleAddOnly = async (row: TreeRowModel) => {
+    try {
+      await api.setAddOnly(row.collectionId, !row.addOnly);
+      await store.getState().refresh(row.collectionId);
+    } catch (err) {
+      reportError(err);
+    }
+  };
+
   const actions: RowActions = {
     newRequest: (row) => setDialog({ kind: "newRequest", row }),
     newFolder: (row) => setDialog({ kind: "newFolder", row }),
     scripts: (row) => setDialog({ kind: "scripts", row }),
     trustScripts: (row) => setDialog({ kind: "trust", row }),
+    toggleAddOnly: (row) => void toggleAddOnly(row),
     git: (row) => useDialogsStore.getState().show("git", row.collectionId),
     exportPostman: (row) =>
       useDialogsStore.getState().show("export-postman", row.collectionId),
@@ -151,6 +162,7 @@ export function CollectionsPanel({ children }: { readonly children?: ReactNode }
           ]}
         />
       </div>
+      <PendingRemovals />
       {trees.length === 0 ? null : (
         <label className="collections-filter">
           <Icon name="search" />

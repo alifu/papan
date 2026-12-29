@@ -88,11 +88,9 @@ pub async fn git_clone(
                 .with_detail(error.message),
         );
     }
-    let tree = logged(state.lock_store().open_collection(&cloned))?;
     // Scripts from a repository someone else wrote do not run until the user trusts them.
-    let mut store = state.lock_store();
-    logged(store.set_scripts_trusted(&tree.collection.id, false))?;
-    Ok(Some(logged(store.read_tree(&tree.collection.id))?))
+    let tree = logged(state.lock_store().open_untrusted(&cloned))?;
+    Ok(Some(tree))
 }
 
 #[tauri::command]

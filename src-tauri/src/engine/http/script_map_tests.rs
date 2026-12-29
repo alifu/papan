@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use super::super::script_chains::{collect_chains, folders_of};
 use super::*;
 use crate::engine::http::types::{Header, Timing};
 
@@ -150,7 +151,7 @@ fn scopes_after_apply_changes_and_put_runtime_on_top() {
     let after = scopes_after(&scopes, &context);
 
     assert_eq!(after.lookup_with_source("a").unwrap().1, VarSource::Runtime);
-    assert_eq!(after.layers[0].vars["a"], Value::plain("changed"));
+    assert_eq!(after.layers[0].vars["a"], Value::local("changed"));
     assert_eq!(after.layers[0].vars["k"], Value::secret(Some("s2".into())));
     assert_eq!(after.lookup("b"), None);
 }
@@ -256,13 +257,7 @@ fn secrets_include_their_base64_forms() {
 fn secrets_include_their_json_string_form() {
     let scopes = Scopes::new(vec![layer(
         VarSource::Environment,
-        &[(
-            "key",
-            Value {
-                text: Some("pa\"ss".into()),
-                secret: true,
-            },
-        )],
+        &[("key", Value::secret(Some("pa\"ss".into())))],
     )]);
 
     assert!(secrets_of(&scopes).contains(&r#"pa\"ss"#.to_string()));

@@ -243,3 +243,30 @@ fn a_set_on_a_disabled_variable_enables_it() {
     let off = find(&f, &env, "off").unwrap();
     assert_eq!((off.enabled, off.current.as_deref()), (true, Some("now")));
 }
+
+#[test]
+fn a_busy_store_lock_stops_a_write_before_the_vault() {
+    let mut f = fixture();
+    let env = f.env.clone();
+    let VarScope::Environment {
+        collection_id,
+        env: name,
+    } = &env
+    else {
+        unreachable!()
+    };
+    let id = format!("e/{collection_id}/{name}/key");
+    let other = Store::new(f.store.app_data()).unwrap();
+    let _held = other.exclusive().unwrap();
+
+    let written = f
+        .vars
+        .write_variables(&mut f.store, &env, &[input("key", "new", true)]);
+    let refused = f
+        .vars
+        .apply_script_writes(&mut f.store, &[write(&env, "key", Some("new"))], &[]);
+
+    assert!(written.is_err());
+    assert_eq!(refused.len(), 1);
+    assert_eq!(f.vault.get(&id).unwrap().as_deref(), Some("s3cr3t"));
+}

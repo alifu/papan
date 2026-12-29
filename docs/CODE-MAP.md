@@ -65,6 +65,7 @@ To edit something, find it in the quick lookup table, then read its screen secti
 | Mock route rule (operators/targets/response modes) | BE `src-tauri/src/mock/rules.rs`, `matcher.rs`, `engine.rs`, `types.rs`; FE `src/features/mocks/RulesEditor.tsx`, `mockModel.ts` |
 | Mock route kinds (http/crud/ws), CRUD data, templating, TLS | BE `src-tauri/src/mock/crud.rs`, `ws.rs`, `template.rs`, `tls.rs`; FE `RouteEditor.tsx`, `WsRouteEditor.tsx`, `DataEditor.tsx` |
 | Mock callbacks / fallback / proxy | BE `src-tauri/src/mock/proxy.rs`, `engine.rs`; FE `CallbacksEditor.tsx`, `FallbackEditor.tsx` |
+| MCP server for AI assistants (`papan mcp`) | BE `src-tauri/src/mcp/{server,read,write,write_env,write_scripts,write_protos}.rs`, secret masking `mcp/mask{,_detect,_json,_url}.rs`, write merging `mcp/{patch,merge*,restore*}.rs`, variable changes that would move a secret or alter what a script holding one names `mcp/var_guard.rs` (URL guard shared with the app in `store/host_guard.rs`: request, subscription, WSDL and OAuth URLs), and `store/{request_ops,name_ops,grpc_protos}.rs`, argument handling in `src-tauri/src/main.rs` |
 | Mock file format | `src-tauri/src/mock/model.rs`, `disk.rs` |
 | Webhook listener config / response / replay | BE `src-tauri/src/webhook/{config,respond,replay,server}.rs`; FE `src/features/webhooks/ListenerEditor.tsx`, `ResponseEditor.tsx` |
 | Journey node types | BE `src-tauri/src/journey/model.rs` (`NodeType`, validation), `runner.rs`; FE `src/features/journeys/journeyModel.ts` (NODE_LABELS, PALETTE, defaults), `StepCard.tsx`, `NodeInspector.tsx`; regenerate bindings |
@@ -74,7 +75,15 @@ To edit something, find it in the quick lookup table, then read its screen secti
 | Tab behaviour (open/close/dirty) | `src/shell/tabsStore.ts`, `src/shell/TabStrip.tsx`, `src/shell/DiscardDialog.tsx` |
 | Sidebar width/collapse persistence | `src/shell/layoutStore.ts` |
 | Logging / redaction | `src-tauri/src/logging/{mod,redact}.rs` |
+| Re-scan: scanned endpoints against a collection (MCP `compare_endpoints`, read-only) | BE `src-tauri/src/mcp/rescan.rs` (arguments, report), `rescan_match.rs` (what identifies a request of each kind), `rescan_path.rs` (paths and parameter syntax), `rescan_graphql.rs` (root fields) |
+| Removal marked over MCP (`mark_for_removal`), confirmed in Papan, moved to the system Trash | BE `src-tauri/src/store/removals.rs` (list, states, confirm), `removal_files.rs` (which files are Papan's, hash), `removal_changes.rs` (what changed since marking), `removal_commands.rs` (app-only commands, `trash` crate), `mcp/removal.rs`; FE `src/features/removals/` (button in `CollectionsPanel`); e2e `e2e/removals.spec.ts` |
 | Collection file-watch / external change reload | `src-tauri/src/store/watcher.rs`, `fingerprint.rs`; FE `src/features/collections/collectionsStore.ts` (`subscribe`) |
+| Save conflicts with outside edits ("Keep mine" / "Load theirs") | BE `src-tauri/src/store/conflict.rs`, `vars/write.rs` `write_variables_if`; FE `src/ui/ConflictDialog.tsx`, `requestStore.ts`, `useScopeRows.ts`, `ScriptsDialog.tsx` |
+| Collections added by another process | `src-tauri/src/store/watcher.rs` `watch_registry`; FE `collectionsStore.ts` (`subscribe`) |
+| Add-only collections (MCP may add, never change or remove; switched only in the app) | BE `src-tauri/src/store/add_only.rs` (flag, unreadable means on), `mcp/add_only.rs` (variable shadowing, script twins), checks in `mcp/{write,write_env,write_protos,removal,rescan}.rs`; FE `src/features/collections/{rowMenu.ts,TreeRow.tsx,CollectionsPanel.tsx}`; e2e `e2e/addOnly.spec.ts` |
+| Approval of scripts written over MCP (blocked by text without whitespace, approved by exact text) | BE `src-tauri/src/store/approvals.rs`, skipped in `engine/http/script_chains.rs` and `journey/host.rs`; FE `src/features/request/ScriptApproval.tsx` |
+| Approval of hosts an assistant chose (addresses and variable values listed by hash, checked on the resolved host at send time) | BE `src-tauri/src/store/host_approvals.rs`, `engine/http/host_check.rs`; called in `engine/http/{scripted,script_bridge,variables}.rs`, `engine/soap/commands.rs`, `journey/host.rs`; FE `src/features/request/{hostApproval.ts,HostApprovalDialog.tsx}` |
+| Dropping typed secrets after an outside change | BE `src-tauri/src/store/{secrets,send_context,request_io}.rs`; FE `src/features/request/typedSecrets.ts` |
 | Script trust prompt for imported collections | `src-tauri/src/store/trust.rs`; FE `src/features/collections/ScriptsDialog.tsx` |
 
 ## Screens
@@ -120,8 +129,8 @@ Each screen lists where it is opened from, its components, state, IPC calls (fro
 - **Children:** `TreeView.tsx`, `TreeRow.tsx`, `NameDialog`, `ConfirmDialog`, `ScriptsDialog`.
 - **Helpers:** `treeRows.ts`, `rowMenu.ts`, `requestKind.ts`, `nameSchema.ts`.
 - **State:** `collectionsStore.ts`.
-- **IPC** (`src/features/collections/api.ts`): list/create/open/closeCollection, readTree, createFolder, createRequest, renameNode, deleteNode, moveNode, readRequest, writeRequest, readScripts, writeScripts, setScriptsTrusted -> `src-tauri/src/store/commands.rs` (same-named functions).
-- **Rust logic:** `store/service.rs`, `store/tree_ops.rs`, `store/collection.rs`.
+- **IPC** (`src/features/collections/api.ts`): list/create/open/closeCollection, readTree, createFolder, createRequest, renameNode, deleteNode, moveNode, readRequest, writeRequest, readScripts, writeScripts, unapprovedScripts, approveScript, approveHosts, setScriptsTrusted -> `src-tauri/src/store/commands.rs` (same-named functions).
+- **Rust logic:** `store/service.rs`, `store/request_io.rs`, `store/tree_ops.rs`, `store/collection.rs`.
 - **Tests:** `CollectionsPanel.test.tsx`, `dialogs.test.tsx`, `e2e/storage.spec.ts`.
 
 **Scratch**
@@ -230,9 +239,10 @@ Each screen lists where it is opened from, its components, state, IPC calls (fro
 
 - **Request level:** `src/features/request/ScriptsEditor.tsx` `ScriptsEditor` (the "Scripts" sub-tab; snippets in `snippets.ts`).
 - **Collection / folder level:** `src/features/collections/ScriptsDialog.tsx` `ScriptsDialog` (row menu "Scripts..." in `rowMenu.ts` / `CollectionsPanel.tsx`).
-- **IPC:** readScripts, writeScripts, setScriptsTrusted -> `src-tauri/src/store/commands.rs`; logic `store/script_ops.rs`, `script_model.rs`, `trust.rs`.
+- **Approval note:** `src/features/request/ScriptApproval.tsx` (both levels).
+- **IPC:** readScripts, writeScripts, unapprovedScripts, approveScript, setScriptsTrusted, setAddOnly -> `src-tauri/src/store/commands.rs`; logic `store/script_ops.rs`, `script_model.rs`, `approvals.rs`, `trust.rs`.
 - **Runtime:** `src-tauri/src/script/` (see [Shared pieces](#shared-pieces)).
-- **Tests:** `ScriptsEditor.test.tsx`, `ScriptsDialog.test.tsx`; `tests/script_*.rs`.
+- **Tests:** `ScriptsEditor.test.tsx`, `ScriptApproval.test.tsx`, `ScriptsDialog.test.tsx`; `tests/script_*.rs`.
 
 ### 1.10 Git
 
@@ -317,7 +327,7 @@ Each screen lists where it is opened from, its components, state, IPC calls (fro
 
 ### src/ui (shared widgets)
 
-- `Button.tsx`, `Dialog.tsx`, `Menu.tsx`, `Tabs.tsx`, `Splitter.tsx`, `Toast.tsx` + `toastStore.ts`.
+- `Button.tsx`, `ConflictDialog.tsx`, `Dialog.tsx`, `Menu.tsx`, `Tabs.tsx`, `Splitter.tsx`, `Toast.tsx` + `toastStore.ts`.
 - `icons/`: `Icon.tsx`, `names.ts`, `glyphs/{actions,files,protocols,chrome}.tsx`.
 - `code/`: `CodeEditor.tsx`, `setup.ts`, `theme.ts`, `varHighlight.ts` (`{{var}}` highlighting), `searchMarks.ts`, `CodeEditor.mock.tsx`.
 - `safeStorage.ts`, `memoryStorage.ts`, `platform.ts` (`shortcutLabel`), `ui.css`.
@@ -341,7 +351,7 @@ Each screen lists where it is opened from, its components, state, IPC calls (fro
 ### Scripting runtime (pre-request and post-response, `pm.*`)
 
 - `src-tauri/src/script/{sandbox,pm,context,chain,watchdog,report}.rs`.
-- HTTP bridge: `src-tauri/src/engine/http/{scripted,script_bridge,script_map}.rs`.
+- HTTP bridge: `src-tauri/src/engine/http/{scripted,script_bridge,script_chains,script_map}.rs`.
 - Variable writes: `src-tauri/src/vars/persist.rs`.
 - Tests: `src-tauri/tests/script_*.rs`.
 
@@ -355,7 +365,10 @@ Each screen lists where it is opened from, its components, state, IPC calls (fro
 | Open-collection registry `collections.json` | `store/registry.rs` |
 | Scratch requests `scratch/`, history `history.json` | `store/scratch.rs` (`SCRATCH_DIR`), `store/history.rs` |
 | Untrusted collections `untrusted-collections.json` | `store/trust.rs` |
-| Secrets (memory-only literals) / vault | `store/secrets.rs`; `vars/vault/{mod,keys,os_keys,file_vault,sealed,crypto}.rs` |
+| Add-only collections `add-only.json` | `store/add_only.rs` |
+| Unapproved scripts `unapproved-scripts.json` | `store/approvals.rs` |
+| Unapproved hosts `unapproved-hosts.json` | `store/host_approvals.rs` |
+| Secrets (memory-only literals) / vault | `store/secrets.rs`, host guard `store/host_guard.rs`, `store/send_context.rs`; `vars/vault/{mod,keys,os_keys,file_vault,sealed,crypto}.rs` |
 | gRPC protos storage | `store/grpc_protos.rs` (`SCRATCH_PROTOS_DIR`) |
 | Mock `mocks/<slug>.mock.yaml` | `mock/model.rs`, `mock/disk.rs` |
 | Journey `journeys/<slug>.journey.yaml` | `journey/model.rs`, `journey/disk.rs` |

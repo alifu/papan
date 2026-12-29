@@ -32,6 +32,7 @@ const broken = () => Promise.reject({ code: "io", message: "Disk gone.", detail:
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(collectionsApi.subscribeCollectionChanged).mockResolvedValue(() => {});
   useToastStore.setState({ toasts: [] });
   useCollectionsStore.setState(useCollectionsStore.getInitialState(), true);
   useCollectionsStore.setState({ trees: [makeTree()] });

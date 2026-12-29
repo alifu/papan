@@ -64,7 +64,7 @@ export function SaveSecretDialog({ location, secret, defaultName, onSaved, onClo
           secret: true,
           secret_edit: { op: "set", value: secret },
         },
-      ]);
+      ], existing);
       await useEnvStore.getState().refreshEffective();
       onSaved(`{{${parsed.data}}}`);
       onClose();

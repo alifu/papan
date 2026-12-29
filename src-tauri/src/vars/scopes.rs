@@ -15,6 +15,9 @@ pub struct Value {
     pub text: Option<String>,
     #[serde(default)]
     pub secret: bool,
+    /// Kept on this machine or for one send only, so no MCP tool has shown it.
+    #[serde(default)]
+    pub local: bool,
 }
 
 impl Value {
@@ -22,11 +25,23 @@ impl Value {
         Self {
             text: Some(text.into()),
             secret: false,
+            local: false,
+        }
+    }
+
+    pub fn local(text: impl Into<String>) -> Self {
+        Self {
+            local: true,
+            ..Self::plain(text)
         }
     }
 
     pub fn secret(text: Option<String>) -> Self {
-        Self { text, secret: true }
+        Self {
+            text,
+            secret: true,
+            local: false,
+        }
     }
 }
 

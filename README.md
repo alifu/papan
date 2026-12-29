@@ -41,6 +41,12 @@ make check    # lint, type check and tests
 
 A map of which file backs each screen is in [docs/CODE-MAP.md](docs/CODE-MAP.md).
 
+## AI assistants (MCP)
+
+`papan mcp` lets an MCP-capable AI assistant read the collections open in Papan and create or update their requests, folders, environments, variables, `.proto` files and scripts. It talks over stdio, opens no window or port, and cannot send requests, trust collections or approve scripts and hosts. It can only ask you to remove items, which you confirm in Papan. MCP is not in any released version yet.
+
+For setup (Claude Code and Claude Desktop), the tool list, what you approve in Papan, and limits, see [docs/MCP.md](docs/MCP.md).
+
 ## Webhooks
 
 Papan can receive webhooks. Create a listener with a name, port and path, start it, and every request sent to that path is captured and shown in the list with its headers and body. You can set the status code and response headers the listener returns, and replay a capture as a scratch request to send it on to your own server.

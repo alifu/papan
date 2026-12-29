@@ -1,92 +1,18 @@
 //! Pure mappings between the HTTP engine and the script sandbox (plan 05 §4.2): the
-//! draft to `pm.request` and back, variable scopes to script layers and back, the
-//! response to `pm.response`, and the scripts that apply at a location.
+//! draft to `pm.request` and back, variable scopes to script layers and back, and the
+//! response to `pm.response`. The scripts that apply at a location are in `script_chains`.
 
 use base64::Engine as _;
 
 use super::protocol_body;
 use super::resolve::Resolved;
 use super::types::ResponseMeta;
-use crate::error::AppError;
 use crate::script::report::json_escaped;
-use crate::script::{
-    Layers, Scope, Script, ScriptContext, ScriptRequest, ScriptResponse, VarLayer,
-};
-use crate::store::types::{Body, KeyValue, RequestContent, RequestLocation, Scripts};
-use crate::store::Store;
+use crate::script::{Layers, Scope, ScriptContext, ScriptRequest, ScriptResponse, VarLayer};
+use crate::store::types::{Body, KeyValue, RequestContent, RequestLocation};
 use crate::vars::persist::ScriptWrite;
 use crate::vars::scopes::{Layer, Scopes, Value};
 use crate::vars::types::{VarScope, VarSource};
-
-/// The scripts of one send, outer → inner.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Chains {
-    pub pre_request: Vec<Script>,
-    pub post_response: Vec<Script>,
-}
-
-fn has_code(scripts: &[Script]) -> bool {
-    scripts
-        .iter()
-        .any(|script| !script.source.trim().is_empty())
-}
-
-impl Chains {
-    pub fn has_pre(&self) -> bool {
-        has_code(&self.pre_request)
-    }
-
-    pub fn has_post(&self) -> bool {
-        has_code(&self.post_response)
-    }
-}
-
-/// Every folder above a request file: `a/b/r.http.yaml` → `a`, `a/b`.
-pub fn folders_of(path: &str) -> Vec<String> {
-    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-    (1..parts.len()).map(|end| parts[..end].join("/")).collect()
-}
-
-/// Collection, each folder on the path, then the request (scratch: the request only).
-/// `request` is the draft's own scripts, not the file on disk.
-pub fn collect_chains(
-    store: &Store,
-    location: &RequestLocation,
-    request: &Scripts,
-) -> Result<Chains, AppError> {
-    let mut sources: Vec<(String, Scripts)> = Vec::new();
-    if let RequestLocation::Collection {
-        collection_id,
-        path,
-    } = location
-    {
-        if !store.scripts_trusted(collection_id) {
-            // Scripts of a collection that came from outside do not run until trusted.
-            return Ok(Chains {
-                pre_request: Vec::new(),
-                post_response: Vec::new(),
-            });
-        }
-        let collection = store.collection(collection_id)?;
-        sources.push(("collection".into(), collection.read_collection_scripts()?));
-        for folder in folders_of(path) {
-            let scripts = collection.read_folder_scripts(&folder)?;
-            sources.push((format!("folder {folder}"), scripts));
-        }
-    }
-    sources.push(("request".into(), request.clone()));
-    let active: Vec<&(String, Scripts)> = sources.iter().filter(|(_, s)| s.enabled).collect();
-    Ok(Chains {
-        pre_request: active
-            .iter()
-            .map(|(label, s)| Script::new(label.clone(), s.pre_request.clone()))
-            .collect(),
-        post_response: active
-            .iter()
-            .map(|(label, s)| Script::new(label.clone(), s.post_response.clone()))
-            .collect(),
-    })
-}
 
 fn var_layer(layer: &Layer) -> VarLayer {
     VarLayer {
@@ -142,6 +68,7 @@ pub fn scopes_after(scopes: &Scopes, context: &ScriptContext) -> Scopes {
                         let value = Value {
                             text: Some(text.clone()),
                             secret,
+                            local: !secret,
                         };
                         rest.chain([(change.name.clone(), value)]).collect()
                     }
@@ -160,7 +87,7 @@ pub fn scopes_after(scopes: &Scopes, context: &ScriptContext) -> Scopes {
             .runtime
             .values
             .iter()
-            .map(|(name, text)| (name.clone(), Value::plain(text.clone())))
+            .map(|(name, text)| (name.clone(), Value::local(text.clone())))
             .collect(),
     };
     Scopes::new(layers.chain([runtime]).collect())

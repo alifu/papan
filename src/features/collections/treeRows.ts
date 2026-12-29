@@ -22,6 +22,8 @@ export interface TreeRowModel {
   readonly available: boolean;
   /** Collection rows only: false until the user trusts a cloned collection's scripts. */
   readonly scriptsTrusted: boolean;
+  /** Collection rows only: true when an AI assistant may only add to it. */
+  readonly addOnly: boolean;
 }
 
 function nodeRows(
@@ -50,6 +52,7 @@ function nodeRows(
       expanded: isFolder ? isOpen : undefined,
       available: true,
       scriptsTrusted: true,
+      addOnly: false,
     };
     const below = isOpen ? nodeRows(collectionId, node.children, node.path, level + 1, expanded) : [];
     return [row, ...below];
@@ -80,6 +83,7 @@ export function visibleRows(
       expanded: tree.collection.available ? isOpen : undefined,
       available: tree.collection.available,
       scriptsTrusted: tree.collection.scripts_trusted,
+      addOnly: tree.collection.add_only,
     };
     return [root, ...(isOpen ? nodeRows(id, tree.children, "", 2, expanded) : [])];
   });

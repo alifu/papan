@@ -10,7 +10,7 @@ use super::types::{GraphqlSchema, SchemaSource};
 use crate::engine::http::build::{loggable_url, parse_url};
 use crate::engine::http::grants::grant_scope;
 use crate::engine::http::resolve::Resolved;
-use crate::engine::http::variables::{now_ms, resolve_for};
+use crate::engine::http::variables::{now_ms, resolve_for, resolve_offline};
 use crate::engine::http::HttpEngine;
 use crate::error::AppError;
 use crate::store::types::{RequestContent, RequestLocation};
@@ -60,12 +60,13 @@ pub fn schema_from_file(bytes: &[u8]) -> Result<SchemaSource, AppError> {
 }
 
 impl GraphqlDeps<'_> {
-    async fn resolved(
+    /// For the cache key only: nothing is sent.
+    async fn offline(
         &self,
         location: &RequestLocation,
         content: &RequestContent,
     ) -> Result<Resolved, AppError> {
-        resolve_for(
+        resolve_offline(
             self.store,
             self.vars,
             Arc::clone(&self.dynamics),
@@ -82,9 +83,14 @@ impl GraphqlDeps<'_> {
         location: &RequestLocation,
         content: &RequestContent,
     ) -> Result<GraphqlSchema, AppError> {
-        let resolved = self
-            .resolved(location, &introspection_content(content))
-            .await?;
+        let resolved = resolve_for(
+            self.store,
+            self.vars,
+            Arc::clone(&self.dynamics),
+            location,
+            &introspection_content(content),
+        )
+        .await?;
         let endpoint = endpoint_of(&resolved)?;
         let (meta, body) = self
             .engine
@@ -116,7 +122,7 @@ impl GraphqlDeps<'_> {
         location: &RequestLocation,
         content: &RequestContent,
     ) -> Result<Option<GraphqlSchema>, AppError> {
-        let endpoint = endpoint_of(&self.resolved(location, content).await?)?;
+        let endpoint = endpoint_of(&self.offline(location, content).await?)?;
         Ok(self.cache.read(&grant_scope(location), &endpoint))
     }
 
@@ -125,7 +131,7 @@ impl GraphqlDeps<'_> {
         location: &RequestLocation,
         content: &RequestContent,
     ) -> Result<(), AppError> {
-        let endpoint = endpoint_of(&self.resolved(location, content).await?)?;
+        let endpoint = endpoint_of(&self.offline(location, content).await?)?;
         self.cache.clear(&grant_scope(location), &endpoint)
     }
 
@@ -136,7 +142,7 @@ impl GraphqlDeps<'_> {
         content: &RequestContent,
         bytes: &[u8],
     ) -> Result<GraphqlSchema, AppError> {
-        let endpoint = endpoint_of(&self.resolved(location, content).await?)?;
+        let endpoint = endpoint_of(&self.offline(location, content).await?)?;
         let schema = GraphqlSchema {
             endpoint,
             fetched_at_ms: now_ms(),

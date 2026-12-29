@@ -254,8 +254,10 @@ impl VarsService {
     fn value_of(&self, data: &ScopeData, name: &str, secret: bool) -> Value {
         if !secret {
             let entry = &data.table[name];
-            let text = data.current.get(name).unwrap_or(&entry.value);
-            return Value::plain(text.clone());
+            return match data.current.get(name) {
+                Some(text) if *text != entry.value => Value::local(text.clone()),
+                _ => Value::plain(entry.value.clone()),
+            };
         }
         let stored = self
             .vault

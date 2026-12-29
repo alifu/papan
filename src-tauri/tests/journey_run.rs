@@ -17,7 +17,7 @@ use papan_lib::journey::types::{RunEvent, RunEventKind, RunStatus};
 use papan_lib::mock::model::MockEnvironment;
 use papan_lib::mock::types::MockLogEntry;
 use papan_lib::mock::{MockService, MockSink};
-use papan_lib::store::types::{RequestContent, RequestKind, RequestLocation};
+use papan_lib::store::types::{RequestContent, RequestDoc, RequestKind, RequestLocation};
 use papan_lib::store::{Store, StoreState};
 use papan_lib::vars::dynamic::SystemDynamics;
 use papan_lib::vars::types::{SecretEdit, VarScope, VariableInput};
@@ -390,4 +390,51 @@ async fn a_journey_runs_against_a_mock_with_a_mapped_token_and_a_data_file_loop(
         .collect();
     assert_eq!(paths, ["/login", "/whoami", "/users/1", "/users/2"]);
     mocks.stop_all().await;
+}
+
+#[tokio::test]
+async fn unapproved_scripts_do_not_run_in_a_journey() {
+    let server = support::server::spawn().await;
+    let world = world(&server.url(""));
+    let path = world.add_request("R", "{{base}}/echo");
+    let text = "pm.variables.set('k', 'v');";
+    let location = RequestLocation::Collection {
+        collection_id: world.collection_id.clone(),
+        path: path.clone(),
+    };
+    world
+        .store
+        .lock_store()
+        .update_request(&location, |disk| {
+            let mut content = disk.content.clone();
+            content.scripts.pre_request = text.into();
+            Ok(RequestDoc {
+                name: disk.name.clone(),
+                content,
+            })
+        })
+        .unwrap();
+    let copied = JourneyNode {
+        script: text.into(),
+        ..node("sc", NodeType::Script)
+    };
+    let journey = Journey {
+        name: "J".into(),
+        nodes: vec![node("s", NodeType::Start), request_node("r", &path), copied],
+        edges: vec![edge("e1", "s", "r"), edge("e2", "r", "sc")],
+        settings: JourneySettings::default(),
+    };
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let done = run(&world.host(Arc::clone(&events)), &journey, "run-3").await;
+
+    let events = events.lock().unwrap();
+    let finished = |id: &str| {
+        events
+            .iter()
+            .find(|e| e.node_id == id && e.kind == RunEventKind::NodeFinished)
+            .unwrap()
+    };
+    assert!(finished("r").console[0].contains("did not run"));
+    assert!(finished("sc").message.contains("did not run"));
+    assert_eq!(done.failures, 1);
 }

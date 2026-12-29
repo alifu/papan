@@ -55,6 +55,24 @@ export async function mockTauri(page: Page): Promise<void> {
     ];
     let scratch: FakeScratch[] = [{ id: "s1", name: "Quick check", method: "GET", url: "" }];
     let counter = 1;
+    // What an AI assistant marked for removal.
+    let removals = [
+      {
+        id: "r1",
+        collection_id: "c1",
+        collection_name: "Demo API",
+        target: { type: "request", path: "health.http.yaml" },
+        name: "Health",
+        disk_path: "/work/demo/requests/health.http.yaml",
+        requests: 1,
+        environments: 0,
+        changes: [],
+        state: "ready",
+        seen: "seen",
+        keeps_other_files: false,
+      },
+    ];
+    if (!window.localStorage.getItem("e2e.removals")) removals = [];
     const failing = new Set<string>();
 
     const appError = (code: string, message: string) => ({ code, message });
@@ -82,8 +100,9 @@ export async function mockTauri(page: Page): Promise<void> {
           method: n.kind === "request" ? n.method : null,
           children: n.kind === "folder" ? childrenOf(c, n.path) : [],
         }));
+    const addOnly = new Set<string>();
     const tree = (c: FakeCollection) => ({
-      collection: { id: c.id, name: c.name, path: `/demo/${c.id}`, available: true },
+      collection: { id: c.id, name: c.name, path: `/demo/${c.id}`, available: true, add_only: addOnly.has(c.id) },
       children: childrenOf(c, ""),
     });
     const change = (c: FakeCollection, path: string | null) => ({ tree: tree(c), path });
@@ -142,6 +161,7 @@ export async function mockTauri(page: Page): Promise<void> {
       const content = a.content as FakeContent;
       history = [{ id: `h${++counter}`, sent_at_ms: Date.now(), name: "Request", method: content.method, url: content.url, status, error_code: errorCode, content }, ...history];
     };
+    const approvedHosts = new Set<string>();
     const sendRequest = (a: Args): Promise<unknown> => {
       const content = a.content as FakeContent;
       const requestId = String(a.requestId);
@@ -152,6 +172,11 @@ export async function mockTauri(page: Page): Promise<void> {
       if (path === "/error") {
         record(a, null, "network");
         return Promise.reject(appError("network", "Could not connect to localhost."));
+      }
+      const { host } = new URL(content.url, "http://localhost");
+      // Only `assistant.test` counts as an address written over MCP.
+      if (host === "assistant.test" && !approvedHosts.has(`https://${host}`)) {
+        return Promise.reject({ ...appError("unapproved_host", "Not sent."), detail: `https://${host}` });
       }
       const body = canned[path] ?? canned["/json"];
       responseBodies.set(requestId, body);
@@ -175,7 +200,36 @@ export async function mockTauri(page: Page): Promise<void> {
     };
     const scratchList = () => scratch.map(({ id, name, method }) => ({ id, name, method }));
 
+    // Scripts mentioning "assistant" count as written over MCP until they are approved.
+    const approved = new Set<string>();
+    const waits = (text: string) => text.includes("assistant") && !approved.has(text);
+    const scratchScripts = (a: Args) => {
+      const { location } = a.owner as { location?: { id?: string } };
+      const saved = scratch.find((s) => s.id === location?.id)?.content?.scripts as Record<string, string> | undefined;
+      return { pre: saved?.pre_request ?? "", post: saved?.post_response ?? "" };
+    };
     const handlers: Record<string, (a: Args) => unknown> = {
+      unapproved_scripts: (a) => {
+        const { pre, post } = scratchScripts(a);
+        return { pre_request: waits(pre), post_response: waits(post) };
+      },
+      approve_script: (a) => {
+        approved.add(String(a.reviewed));
+        return null;
+      },
+      // One request waits for removal once the test sets `pendingRemoval`.
+      pending_removals: () => removals,
+      remove_marked: (a) => {
+        const chosen = (a.choices as { id: string }[]).map((c) => c.id);
+        const removed = removals.filter((r) => chosen.includes(r.id));
+        removed.forEach((r) => detach(find(r.collection_id), r.target.path));
+        removals = removals.filter((r) => !chosen.includes(r.id));
+        return { removed, failed: [] };
+      },
+      approve_hosts: (a) => {
+        (a.hosts as string[]).forEach((host) => approvedHosts.add(host));
+        return null;
+      },
       list_mocks: () => [],
       app_info: () => ({ name: "Papan", version: "0.0.0-e2e" }),
       list_collections: () => collections.map(tree),
@@ -190,6 +244,12 @@ export async function mockTauri(page: Page): Promise<void> {
         return null;
       },
       read_tree: (a) => tree(find(a.collectionId)),
+      set_add_only: (a) => {
+        const id = String(a.collectionId);
+        if (a.addOnly) addOnly.add(id);
+        else addOnly.delete(id);
+        return null;
+      },
       create_folder: (a) => {
         const c = find(a.collectionId);
         const name = requireName(a.name);
@@ -307,7 +367,9 @@ export async function mockTauri(page: Page): Promise<void> {
               error: null,
             }]
           : [];
-      return { meta, scripts };
+      const pre = ((a.content as FakeContent).scripts as Record<string, string> | undefined)?.pre_request ?? "";
+      const notices = waits(pre) ? ["The pre-request script of the request did not run: an AI assistant wrote it."] : [];
+      return { meta, scripts, error: null, notices };
     };
 
     // Event plugin: listeners are remembered so tests can push events with `window.__emit`.

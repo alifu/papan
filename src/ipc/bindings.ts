@@ -18,12 +18,27 @@ export const commands = {
 	deleteNode: (collectionId: string, path: string) => __TAURI_INVOKE<TreeChange>("delete_node", { collectionId, path }),
 	moveNode: (collectionId: string, path: string, targetFolder: string, index: number) => __TAURI_INVOKE<TreeChange>("move_node", { collectionId, path, targetFolder, index }),
 	readRequest: (location: RequestLocation) => __TAURI_INVOKE<RequestDoc>("read_request", { location }),
-	writeRequest: (location: RequestLocation, content: RequestContent) => __TAURI_INVOKE<null>("write_request", { location, content }),
+	writeRequest: (location: RequestLocation, content: RequestContent, expected: RequestContent | null) => __TAURI_INVOKE<null>("write_request", { location, content, expected }),
 	/**  Folder or collection scripts (plan 05 §5); request scripts travel in `RequestContent`. */
 	readScripts: (target: ScriptTarget) => __TAURI_INVOKE<Scripts>("read_scripts", { target }),
 	/**  The user's decision to let a collection's scripts run (or stop them again). */
 	setScriptsTrusted: (collectionId: string, trusted: boolean) => __TAURI_INVOKE<null>("set_scripts_trusted", { collectionId, trusted }),
-	writeScripts: (target: ScriptTarget, scripts: Scripts) => __TAURI_INVOKE<null>("write_scripts", { target, scripts }),
+	/**  The user's switch for what an AI assistant may do in a collection. */
+	setAddOnly: (collectionId: string, addOnly: boolean) => __TAURI_INVOKE<null>("set_add_only", { collectionId, addOnly }),
+	writeScripts: (target: ScriptTarget, scripts: Scripts, expected: Scripts | null) => __TAURI_INVOKE<null>("write_scripts", { target, scripts, expected }),
+	/**  Which saved scripts of `owner` an AI assistant wrote and the user has not approved. */
+	unapprovedScripts: (owner: ScriptOwner) => __TAURI_INVOKE<UnapprovedScripts>("unapproved_scripts", { owner }),
+	/**  The user's decision to let one script run; `reviewed` is the text shown to them. */
+	approveScript: (owner: ScriptOwner, phase: ScriptPhase, reviewed: string) => __TAURI_INVOKE<null>("approve_script", { owner, phase, reviewed }),
+	/**  The user's decision to let requests with secrets go to `hosts`, as shown to them. */
+	approveHosts: (hosts: string[]) => __TAURI_INVOKE<null>("approve_hosts", { hosts }),
+	pendingRemovals: () => __TAURI_INVOKE<PendingRemoval[]>("pending_removals"),
+	/**  The user's decision to move what they selected to the Trash. */
+	removeMarked: (choices: RemovalChoice[]) => __TAURI_INVOKE<RemovalOutcome>("remove_marked", { choices }),
+	/**  The user accepts an item that changed after it was marked. */
+	reconfirmRemoval: (choice: RemovalChoice) => __TAURI_INVOKE<null>("reconfirm_removal", { choice }),
+	/**  Takes items off the list without touching their files. */
+	dismissRemovals: (ids: string[]) => __TAURI_INVOKE<null>("dismiss_removals", { ids }),
 	listScratch: () => __TAURI_INVOKE<ScratchItem[]>("list_scratch"),
 	createScratch: (kind: RequestKind) => __TAURI_INVOKE<ScratchItem>("create_scratch", { kind }),
 	renameScratch: (id: string, name: string) => __TAURI_INVOKE<ScratchItem[]>("rename_scratch", { id, name }),
@@ -62,7 +77,7 @@ export const commands = {
 	/**  Variables of one scope, sorted by name. */
 	readVariables: (scope: VarScope) => __TAURI_INVOKE<Variable[]>("read_variables", { scope }),
 	/**  Replaces the whole scope: rows not listed are deleted. */
-	writeVariables: (scope: VarScope, variables: VariableInput[]) => __TAURI_INVOKE<Variable[]>("write_variables", { scope, variables }),
+	writeVariables: (scope: VarScope, variables: VariableInput[], expected: Variable[] | null) => __TAURI_INVOKE<Variable[]>("write_variables", { scope, variables, expected }),
 	effectiveVariables: (location: RequestLocation) => __TAURI_INVOKE<EffectiveVariable[]>("effective_variables", { location }),
 	previewTemplate: (location: RequestLocation, text: string) => __TAURI_INVOKE<TemplatePreview>("preview_template", { location, text }),
 	secretStorageStatus: () => __TAURI_INVOKE<SecretStorageStatus>("secret_storage_status"),
@@ -243,10 +258,12 @@ export const commands = {
 /** Events */
 export const events = {
 	collectionChanged: makeEvent<CollectionChanged, CollectionChanged>("collection-changed"),
+	collectionsChanged: makeEvent<CollectionsChanged, CollectionsChanged>("collections-changed"),
 	grpcEvent: makeEvent<GrpcEvent, GrpcEvent>("grpc-event"),
 	journeyRunEvent: makeEvent<JourneyRunEvent, JourneyRunEvent>("journey-run-event"),
 	mockLogged: makeEvent<MockLogged, MockLogged>("mock-logged"),
 	mockStopped: makeEvent<MockStopped, MockStopped>("mock-stopped"),
+	removalsChanged: makeEvent<RemovalsChanged, RemovalsChanged>("removals-changed"),
 	webhookCaptured: makeEvent<WebhookCaptured, WebhookCaptured>("webhook-captured"),
 	webhookStopped: makeEvent<WebhookStopped, WebhookStopped>("webhook-stopped"),
 	wsEvent: makeEvent<WsEvent, WsEvent>("ws-event"),
@@ -364,12 +381,20 @@ export type CollectionSummary = {
 	 *  it: its scripts do not run.
 	 */
 	scripts_trusted: boolean,
+	/**  True when an AI assistant may only add to it over MCP. */
+	add_only: boolean,
 };
 
 export type CollectionTree = {
 	collection: CollectionSummary,
 	children: TreeNode[],
 };
+
+/**
+ *  Emitted when another process added or removed an open collection.
+ *  TS: `events.collectionsChanged`.
+ */
+export type CollectionsChanged = Record<string, never>;
 
 /**  Which side wins when resolving a conflicted file. */
 export type ConflictSide = "mine" | "theirs";
@@ -455,7 +480,14 @@ export type ErrorCode =
 /**  A request took longer than its timeout. */
 "timeout" | 
 /**  A request was cancelled by the user. */
-"cancelled";
+"cancelled" | 
+/**  The data changed since the caller read it; nothing was written. */
+"conflict" | 
+/**
+ *  An AI assistant chose where a secret would go; nothing was sent. `detail` lists the
+ *  hosts to approve, one a line.
+ */
+"unapproved_host";
 
 export type ExportOptions = {
 	collection_id: string,
@@ -475,6 +507,8 @@ export type FailurePolicy =
 "stop" | 
 /**  The failure is recorded and the run goes on. */
 "continue";
+
+export type FileChange = "added" | "removed" | "edited";
 
 export type GitBranch = {
 	name: string,
@@ -877,6 +911,25 @@ export type Part = {
 	enabled: boolean,
 };
 
+export type PendingRemoval = {
+	id: string,
+	collection_id: string,
+	collection_name: string,
+	target: RemovalTarget,
+	name: string,
+	/**  The name can be anything; this is what is moved. */
+	disk_path: string,
+	requests: number,
+	environments: number,
+	/**  Since it was marked, for the user who confirms a change. */
+	changes: RemovalChange[],
+	state: RemovalState,
+	/**  Names the content shown to the user, to be sent back with their choice. */
+	seen: string,
+	/**  Only Papan's files are moved; the folder stays with the rest. */
+	keeps_other_files: boolean,
+};
+
 /**  A file chosen in the native open dialog; `size_bytes` saturates at `u32::MAX`. */
 export type PickedFile = {
 	path: string,
@@ -943,6 +996,40 @@ export type ProxySettings = {
 	has_password: boolean,
 	bypass: string[],
 };
+
+/**  One file that is not as it was when the item was marked. */
+export type RemovalChange = {
+	file: string,
+	change: FileChange,
+	/**  The fields that differ, with the old and new text of a name, method or URL. */
+	details: string[],
+};
+
+export type RemovalChoice = {
+	id: string,
+	seen: string,
+};
+
+export type RemovalFailure = {
+	id: string,
+	message: string,
+};
+
+export type RemovalOutcome = {
+	removed: PendingRemoval[],
+	failed: RemovalFailure[],
+};
+
+export type RemovalState = "ready" | 
+/**  Changed since it was marked: the user must confirm it again. */
+"changed" | "gone" | 
+/**  It is there but cannot be checked, so it cannot be removed. */
+"unreadable";
+
+export type RemovalTarget = { type: "request"; path: string } | { type: "folder"; path: string } | { type: "environment"; env: string } | { type: "collection" };
+
+/**  An assistant added to the pending removals, or the list changed otherwise. */
+export type RemovalsChanged = Record<string, never>;
 
 /**  Result of turning a capture into a scratch request. */
 export type ReplayResult = {
@@ -1065,7 +1152,7 @@ export type RunEvent = {
 	response: ResponseSummary | null,
 	/**  Variables the node set. */
 	vars: VarSet[],
-	/**  Console lines of a Script node. */
+	/**  Console lines of a Script node; for a Request node, its scripts that did not run. */
 	console: string[],
 	/**  Steps taken so far. */
 	steps: number,
@@ -1084,6 +1171,8 @@ export type RunSummary = {
 	steps: number,
 	failures: number,
 	message: string,
+	/**  Hosts that got no secret because the user has not approved them. */
+	unapproved_hosts: string[],
 };
 
 /**  Where a cached schema came from: an introspection result or an SDL file. */
@@ -1119,6 +1208,9 @@ export type ScriptErrorKind =
 "cancelled" | 
 /**  The engine itself failed. */
 "internal";
+
+/**  Where a script is edited. */
+export type ScriptOwner = { type: "request"; location: RequestLocation } | { type: "shared"; target: ScriptTarget };
 
 /**  Which chain ran. */
 export type ScriptPhase = "pre_request" | "post_response";
@@ -1177,13 +1269,16 @@ export type SecretStorageStatus = {
  *  What `send_request` returns (plan 05 §5). `meta` is `None` only when the
  *  pre-request chain stopped the send (its report's `error` says why; nothing was sent).
  *  A transport failure is an `Err`, unless a chain already ran: then it is `error` here, with
- *  `meta` `None`, so the pre-request report is not lost. A post-response error keeps `meta`.
+ *  `meta` `None`, so the pre-request report is not lost. A post-response error keeps `meta`,
+ *  and so does an `error` for a `pm.sendRequest` to a host that is not approved.
  *  `scripts` holds one report per chain that ran, pre-request first.
  */
 export type SendOutcome = {
 	meta: ResponseMeta | null,
 	scripts: ScriptReport[],
 	error: AppError | null,
+	/**  Scripts that did not run because the user has not approved them. */
+	notices: string[],
 };
 
 /**  Per-request send settings. `timeout_ms` 0 means no timeout. */
@@ -1272,6 +1367,12 @@ export type TreeNode = {
 	request_kind: RequestKind | null,
 	/**  Folders only. */
 	children: TreeNode[],
+};
+
+/**  Which saved scripts of an owner wait for approval. */
+export type UnapprovedScripts = {
+	pre_request: boolean,
+	post_response: boolean,
 };
 
 /**  Which set of variables a read or write addresses. */

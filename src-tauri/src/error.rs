@@ -3,7 +3,8 @@
 //! Wire shape: `{ "code": "...", "message": "...", "detail"?: "..." }`.
 //! - `code` is a stable machine string; the frontend may branch on it.
 //! - `message` is safe and meaningful to show to the user.
-//! - `detail` is technical context for logs. Never put secrets in it.
+//! - `detail` is technical context for logs, except for `unapproved_host`. Never put
+//!   secrets in it.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -27,6 +28,11 @@ pub enum ErrorCode {
     Timeout,
     /// A request was cancelled by the user.
     Cancelled,
+    /// The data changed since the caller read it; nothing was written.
+    Conflict,
+    /// An AI assistant chose where a secret would go; nothing was sent. `detail` lists the
+    /// hosts to approve, one a line.
+    UnapprovedHost,
 }
 
 /// Error returned by every fallible command: `Result<T, AppError>`.
@@ -119,6 +125,8 @@ mod tests {
             (ErrorCode::Network, "network"),
             (ErrorCode::Timeout, "timeout"),
             (ErrorCode::Cancelled, "cancelled"),
+            (ErrorCode::Conflict, "conflict"),
+            (ErrorCode::UnapprovedHost, "unapproved_host"),
         ];
 
         for (code, expected) in cases {

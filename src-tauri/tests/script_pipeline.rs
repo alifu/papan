@@ -12,8 +12,9 @@ use papan_lib::engine::http::types::SendOutcome;
 use papan_lib::engine::http::HttpEngine;
 use papan_lib::error::{AppError, ErrorCode};
 use papan_lib::script::{ConsoleLevel, ScriptPhase};
+use papan_lib::store::approvals::ScriptOwner;
 use papan_lib::store::types::{
-    Body, KeyValue, RequestContent, RequestLocation, ScriptTarget, Scripts,
+    Body, KeyValue, RequestContent, RequestKind, RequestLocation, ScriptTarget, Scripts,
 };
 use papan_lib::store::{Store, StoreState};
 use papan_lib::vars::dynamic::SystemDynamics;
@@ -496,4 +497,74 @@ async fn a_scratch_request_runs_its_own_scripts_only() {
     assert!(console
         .iter()
         .any(|line| line.level == ConsoleLevel::Warn && line.text.contains("`c`")));
+}
+
+#[tokio::test]
+async fn an_unapproved_script_is_skipped_with_a_notice_and_runs_once_approved() {
+    let server = support::server::spawn().await;
+    let f = fixture(&server);
+    let ScriptTarget::Folder { collection_id, .. } = folder_target(&f) else {
+        unreachable!()
+    };
+    let text = "pm.request.headers.add({key: 'x-ai', value: 'ran'});";
+    f.store
+        .lock_store()
+        .update_folder_file(&collection_id, "auth", None, |_| Ok(scripts(text, "")))
+        .unwrap();
+    let content = RequestContent {
+        scripts: scripts("pm.request.headers.add({key: 'x-mine', value: 'ran'});", ""),
+        ..RequestContent::new("GET", server.url("/echo"))
+    };
+
+    let (id, outcome) = f.send(&content).await;
+    let outcome = outcome.unwrap();
+    assert_eq!(outcome.notices.len(), 1);
+    assert!(outcome.notices[0].contains("folder auth"), "{outcome:?}");
+    assert_eq!(header(&f.echo(&id), "x-ai"), None);
+    assert_eq!(header(&f.echo(&id), "x-mine").as_deref(), Some("ran"));
+
+    let owner = ScriptOwner::Shared {
+        target: folder_target(&f),
+    };
+    f.store
+        .lock_store()
+        .approve_script(&owner, ScriptPhase::PreRequest, text)
+        .unwrap();
+    let (id, outcome) = f.send(&content).await;
+    assert!(outcome.unwrap().notices.is_empty());
+    assert_eq!(header(&f.echo(&id), "x-ai").as_deref(), Some("ran"));
+}
+
+fn folder_target(f: &Fixture) -> ScriptTarget {
+    ScriptTarget::Folder {
+        collection_id: f.collection_id.clone(),
+        path: "auth".into(),
+    }
+}
+
+#[tokio::test]
+async fn a_typed_secret_is_not_sent_after_an_outside_change_the_editor_has_not_seen() {
+    let server = support::server::spawn().await;
+    let f = fixture(&server);
+    let content = RequestContent {
+        headers: vec![kv("Authorization", "Bearer typed-5521")],
+        ..RequestContent::new("GET", server.url("/echo"))
+    };
+    let app_data = {
+        let mut store = f.store.lock_store();
+        store
+            .create_request(&f.collection_id, "auth", "R", RequestKind::Http)
+            .unwrap();
+        store.write_request(&f.location(), &content).unwrap();
+        store.app_data().to_path_buf()
+    };
+    Store::new(&app_data)
+        .unwrap()
+        .write_scripts(&folder_target(&f), &scripts("1;", ""))
+        .unwrap();
+
+    let (_, result) = f.send(&content).await;
+
+    assert_eq!(result.unwrap_err().code, ErrorCode::Conflict);
+    assert_eq!(server.hits(), 0);
 }

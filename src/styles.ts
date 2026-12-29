@@ -3,6 +3,7 @@
 import "./features/environments/environments.css";
 import "./features/git/git.css";
 import "./features/collections/collections.css";
+import "./features/removals/removals.css";
 import "./features/response/viewer.css";
 import "./features/journeys/journeys.css";
 import "./features/mocks/mocks.css";

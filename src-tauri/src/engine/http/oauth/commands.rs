@@ -10,7 +10,7 @@ use url::Url;
 
 use super::super::commands::logged;
 use super::super::resolve::Resolved;
-use super::super::variables::resolve_for;
+use super::super::variables::{resolve_for, resolve_offline};
 use super::BrowserOpener;
 use crate::engine::http::types::OAuthStatus;
 use crate::engine::http::HttpEngine;
@@ -54,6 +54,23 @@ async fn resolved(
     .await
 }
 
+/// [`resolved`] for a command that sends nothing.
+async fn offline(
+    store: &StoreState,
+    vars: &VarsState,
+    location: &RequestLocation,
+    content: &RequestContent,
+) -> Result<Resolved, AppError> {
+    resolve_offline(
+        store,
+        &vars.service,
+        vars.dynamics.clone(),
+        location,
+        content,
+    )
+    .await
+}
+
 /// Command 47: the token state of the draft's resolved OAuth 2 configuration.
 #[tauri::command]
 #[specta::specta]
@@ -64,7 +81,7 @@ pub async fn oauth_status(
     location: RequestLocation,
     content: RequestContent,
 ) -> Result<OAuthStatus, AppError> {
-    let resolved = logged(resolved(&store, &vars, &location, &content).await)?;
+    let resolved = logged(offline(&store, &vars, &location, &content).await)?;
     logged(engine.oauth().status(&location, &resolved).await)
 }
 
@@ -114,6 +131,6 @@ pub async fn oauth_clear(
     location: RequestLocation,
     content: RequestContent,
 ) -> Result<OAuthStatus, AppError> {
-    let resolved = logged(resolved(&store, &vars, &location, &content).await)?;
+    let resolved = logged(offline(&store, &vars, &location, &content).await)?;
     logged(engine.oauth().clear(&location, &resolved).await)
 }

@@ -223,7 +223,11 @@ pub async fn run_journey(
             }
         }),
     );
-    Ok(run(&host, &journey, &run_id).await)
+    let summary = run(&host, &journey, &run_id).await;
+    Ok(RunSummary {
+        unapproved_hosts: host.unapproved_hosts(),
+        ..summary
+    })
 }
 
 fn unreachable_summary() -> RunSummary {
@@ -233,6 +237,7 @@ fn unreachable_summary() -> RunSummary {
         steps: 0,
         failures: 0,
         message: String::new(),
+        unapproved_hosts: Vec::new(),
     }
 }
 

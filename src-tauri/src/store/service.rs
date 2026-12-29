@@ -3,31 +3,30 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::collection::Collection;
 use super::fsio;
-use super::grpc_protos::copy_protos;
 use super::history::{History, HistoryRecord, Sent};
-use super::model::RequestFile;
+use super::lock::{StoreGuard, StoreLock};
 use super::registry::{Registry, RegistryEntry};
-use super::request_emit::normalise;
 use super::scratch::Scratch;
-use super::secrets::{redact, SessionSecrets};
+use super::secrets::SessionSecrets;
 use super::trust::ScriptTrust;
-use super::types::{
-    CollectionSummary, CollectionTree, RequestContent, RequestDoc, RequestKind, RequestLocation,
-    ScratchItem, TreeChange,
-};
+use super::types::{CollectionSummary, CollectionTree, RequestKind, ScratchItem, TreeChange};
 use crate::engine::http::types::HistoryEntry;
 use crate::error::AppError;
 
 #[derive(Debug)]
 pub struct Store {
     app_data: PathBuf,
+    lock: StoreLock,
     registry: Registry,
-    scratch: Scratch,
+    /// The registry entries the app has shown; anything else is news to it.
+    listed: Vec<RegistryEntry>,
+    pub(super) scratch: Scratch,
     fingerprints: HashMap<String, u64>,
-    secrets: SessionSecrets,
+    pub(super) secrets: SessionSecrets,
     history: History,
     trust: ScriptTrust,
 }
@@ -36,6 +35,7 @@ fn summary(
     entry: &RegistryEntry,
     collection: Option<&Collection>,
     scripts_trusted: bool,
+    add_only: bool,
 ) -> CollectionSummary {
     let fallback = || {
         entry
@@ -50,17 +50,7 @@ fn summary(
         path: entry.path.display().to_string(),
         available: collection.is_some(),
         scripts_trusted,
-    }
-}
-
-fn tree_of(
-    entry: &RegistryEntry,
-    collection: Option<&Collection>,
-    scripts_trusted: bool,
-) -> CollectionTree {
-    CollectionTree {
-        collection: summary(entry, collection, scripts_trusted),
-        children: collection.map(Collection::tree).unwrap_or_default(),
+        add_only,
     }
 }
 
@@ -77,30 +67,46 @@ fn open_registered(entry: &RegistryEntry) -> Result<Collection, AppError> {
     Collection::open(&canonical)
 }
 
-fn doc(file: RequestFile) -> Result<RequestDoc, AppError> {
-    Ok(RequestDoc {
-        content: file.content()?,
-        name: file.name,
-    })
-}
-
 impl Store {
     /// A store over `app_data` (created if missing). Tests pass a temp dir.
     pub fn new(app_data: &Path) -> Result<Self, AppError> {
         fsio::create_dir_all(app_data)?;
-        Ok(Self {
+        Ok(Self::load(app_data, Scratch::new(app_data)?))
+    }
+
+    /// A store for reading only: nothing is created, and `app_data` must already exist.
+    pub fn open_existing(app_data: &Path) -> Result<Self, AppError> {
+        if !app_data.is_dir() {
+            return Err(AppError::not_found(format!(
+                "Papan has no data at {}. Open the app once, or check PAPAN_APP_DATA.",
+                app_data.display()
+            )));
+        }
+        Ok(Self::load(app_data, Scratch::at(app_data)))
+    }
+
+    fn load(app_data: &Path, scratch: Scratch) -> Self {
+        Self {
             app_data: app_data.to_path_buf(),
+            lock: StoreLock::new(app_data),
             registry: Registry::load(app_data),
-            scratch: Scratch::new(app_data)?,
+            listed: Vec::new(),
+            scratch,
             fingerprints: HashMap::new(),
             secrets: SessionSecrets::default(),
             history: History::new(app_data),
             trust: ScriptTrust::load(app_data),
-        })
+        }
     }
 
     pub fn app_data(&self) -> &Path {
         &self.app_data
+    }
+
+    /// Keeps other Papan processes from changing anything until the guard is dropped. May
+    /// be nested. Take it before reading what the change is based on.
+    pub fn exclusive(&self) -> Result<Arc<StoreGuard>, AppError> {
+        self.lock.acquire()
     }
 
     fn entry(&self, id: &str) -> Result<RegistryEntry, AppError> {
@@ -116,6 +122,7 @@ impl Store {
         collection_id: &str,
         trusted: bool,
     ) -> Result<(), AppError> {
+        let _exclusive = self.exclusive()?;
         self.entry(collection_id)?;
         if trusted {
             self.trust.trust(collection_id)
@@ -140,9 +147,30 @@ impl Store {
             .insert(id.to_string(), collection.fingerprint());
     }
 
+    /// True unless an outside change is still waiting to be reported. Then a write must
+    /// not `remember`, or the watcher would never report it.
+    pub(super) fn is_settled(&self, id: &str, collection: &Collection) -> bool {
+        self.fingerprints
+            .get(id)
+            .is_none_or(|known| *known == collection.fingerprint())
+    }
+
+    /// Ids of every open collection, available or not.
+    pub fn collection_ids(&self) -> Vec<String> {
+        let entries = self.registry.entries();
+        entries.iter().map(|entry| entry.id.clone()).collect()
+    }
+
     /// Every open collection; a folder that cannot be opened is `available: false`.
+    /// Includes what another process opened or closed since.
     pub fn list_collections(&mut self) -> Vec<CollectionTree> {
+        for result in [self.registry.reload(), self.trust.reload()] {
+            if let Err(error) = result {
+                tracing::warn!(detail = ?error.detail, "{error} Keeping the loaded list.");
+            }
+        }
         let entries = self.registry.entries().to_vec();
+        self.listed.clone_from(&entries);
         entries
             .iter()
             .map(|entry| {
@@ -155,9 +183,21 @@ impl Store {
                         self.remember(&entry.id, collection);
                     }
                 }
-                tree_of(entry, collection.as_ref(), self.trust.is_trusted(&entry.id))
+                self.tree_of(entry, collection.as_ref())
             })
             .collect()
+    }
+
+    /// True when another process opened or closed a collection since the app last listed
+    /// them. Reported once.
+    pub fn refresh_registry(&mut self) -> bool {
+        if let Err(error) = self.registry.reload() {
+            tracing::warn!(detail = ?error.detail, "{error} Keeping the loaded list.");
+            return false;
+        }
+        let changed = self.registry.entries() != self.listed.as_slice();
+        self.listed = self.registry.entries().to_vec();
+        changed
     }
 
     /// Ids and roots of the collections that can be watched right now.
@@ -175,8 +215,15 @@ impl Store {
         parent: &Path,
         name: &str,
     ) -> Result<CollectionTree, AppError> {
+        let _exclusive = self.exclusive()?;
         let collection = Collection::create(parent, name)?;
-        self.register(collection)
+        let root = collection.root.clone();
+        self.register(collection).inspect_err(|_| {
+            // Only the folder made just now: `create` never takes over an existing one.
+            if let Err(error) = fsio::remove_dir_all(&root) {
+                tracing::warn!(detail = ?error.detail, "could not remove a new collection");
+            }
+        })
     }
 
     /// Opens the folder at `path`; an already open folder returns its existing entry.
@@ -186,21 +233,44 @@ impl Store {
         self.register(collection)
     }
 
+    /// Opens a folder that came from outside (a Git clone): its scripts do not run until
+    /// the user trusts them. Not left open when that cannot be recorded.
+    pub fn open_untrusted(&mut self, path: &Path) -> Result<CollectionTree, AppError> {
+        let _exclusive = self.exclusive()?;
+        let id = self.open_collection(path)?.collection.id;
+        if let Err(error) = self.set_scripts_trusted(&id, false) {
+            self.close_collection(&id)?;
+            return Err(error);
+        }
+        self.read_tree(&id)
+    }
+
     fn register(&mut self, collection: Collection) -> Result<CollectionTree, AppError> {
+        let _exclusive = self.exclusive()?;
         let root = fsio::canonicalize(&collection.root)?;
         let entry = self.registry.add(&root)?;
         collection.sweep_temp_files();
         self.remember(&entry.id, &collection);
-        Ok(tree_of(
-            &entry,
-            Some(&collection),
-            self.trust.is_trusted(&entry.id),
-        ))
+        if !self.listed.contains(&entry) {
+            self.listed.push(entry.clone());
+        }
+        Ok(self.tree_of(&entry, Some(&collection)))
+    }
+
+    fn tree_of(&self, entry: &RegistryEntry, collection: Option<&Collection>) -> CollectionTree {
+        let trusted = self.trust.is_trusted(&entry.id);
+        let add_only = self.is_add_only(&entry.id);
+        CollectionTree {
+            collection: summary(entry, collection, trusted, add_only),
+            children: collection.map(Collection::tree).unwrap_or_default(),
+        }
     }
 
     /// Forgets the collection; its files are untouched.
     pub fn close_collection(&mut self, id: &str) -> Result<(), AppError> {
+        let _exclusive = self.exclusive()?;
         self.registry.remove(id)?;
+        self.listed.retain(|entry| entry.id != id);
         self.fingerprints.remove(id);
         Ok(())
     }
@@ -208,25 +278,25 @@ impl Store {
     pub fn read_tree(&self, id: &str) -> Result<CollectionTree, AppError> {
         let entry = self.entry(id)?;
         let collection = open_registered(&entry).ok();
-        Ok(tree_of(
-            &entry,
-            collection.as_ref(),
-            self.trust.is_trusted(&entry.id),
-        ))
+        Ok(self.tree_of(&entry, collection.as_ref()))
     }
 
     /// Runs one tree operation, then refreshes the fingerprint and returns the new tree.
-    fn mutate(
+    pub(super) fn mutate(
         &mut self,
         id: &str,
         operation: impl FnOnce(&Collection) -> Result<Option<String>, AppError>,
     ) -> Result<TreeChange, AppError> {
+        let _exclusive = self.exclusive()?;
         let (entry, collection) = self.open_entry(id)?;
-        let result = operation(&collection);
-        self.remember(id, &collection);
+        let settled = self.is_settled(id, &collection);
+        let result = self.keeping_secrets(Some(id), |_| operation(&collection));
+        if settled {
+            self.remember(id, &collection);
+        }
         let path = result?;
         Ok(TreeChange {
-            tree: tree_of(&entry, Some(&collection), self.trust.is_trusted(&entry.id)),
+            tree: self.tree_of(&entry, Some(&collection)),
             path,
         })
     }
@@ -271,116 +341,6 @@ impl Store {
         index: u32,
     ) -> Result<TreeChange, AppError> {
         self.mutate(id, |c| c.move_node(path, target_folder, index).map(Some))
-    }
-
-    /// A collection request comes back with the secrets typed this session (plan 03 §4).
-    pub fn read_request(&mut self, location: &RequestLocation) -> Result<RequestDoc, AppError> {
-        match location {
-            RequestLocation::Scratch { id } => doc(self.scratch.read(id)?),
-            RequestLocation::Collection {
-                collection_id,
-                path,
-            } => {
-                let disk = doc(self.open_entry(collection_id)?.1.read_request(path)?)?;
-                Ok(RequestDoc {
-                    content: self.secrets.recall(location, disk.content),
-                    name: disk.name,
-                })
-            }
-        }
-    }
-
-    pub fn write_request(
-        &mut self,
-        location: &RequestLocation,
-        content: &RequestContent,
-    ) -> Result<(), AppError> {
-        match location {
-            RequestLocation::Scratch { id } => self.scratch.write(id, content),
-            RequestLocation::Collection {
-                collection_id,
-                path,
-            } => {
-                let redacted = redact(content);
-                self.mutate(collection_id, |c| {
-                    c.write_request(path, &redacted).map(|()| None)
-                })?;
-                self.secrets.remember(location, normalise(content));
-                Ok(())
-            }
-        }
-    }
-
-    pub fn list_scratch(&self) -> Result<Vec<ScratchItem>, AppError> {
-        self.scratch.list()
-    }
-
-    pub fn create_scratch(&self, kind: RequestKind) -> Result<ScratchItem, AppError> {
-        self.scratch.create(kind)
-    }
-
-    pub fn rename_scratch(&self, id: &str, name: &str) -> Result<Vec<ScratchItem>, AppError> {
-        self.scratch.rename(id, name)
-    }
-
-    pub fn delete_scratch(&self, id: &str) -> Result<Vec<ScratchItem>, AppError> {
-        self.scratch.delete(id)
-    }
-
-    /// Writes the scratch request into the collection, then removes the scratch file.
-    pub fn move_scratch_to_collection(
-        &mut self,
-        id: &str,
-        collection_id: &str,
-        target_folder: &str,
-    ) -> Result<TreeChange, AppError> {
-        let file = self.scratch.read(id)?;
-        let full = file.content()?;
-        let redacted = file.with_content(&redact(&full))?;
-        let change = self.mutate(collection_id, |c| {
-            c.add_request(target_folder, &redacted).map(Some)
-        })?;
-        if full.kind == RequestKind::Grpc {
-            // Copied only once the request is in: a failed add leaves no protos behind,
-            // and a failed copy takes the request out again.
-            if let Err(error) = self.copy_scratch_protos(id, collection_id) {
-                if let Some(path) = &change.path {
-                    let _ = self.delete_node(collection_id, path);
-                }
-                return Err(error);
-            }
-        }
-        self.scratch.delete(id)?;
-        if let Some(path) = &change.path {
-            let location = RequestLocation::Collection {
-                collection_id: collection_id.to_string(),
-                path: path.clone(),
-            };
-            self.secrets.remember(&location, normalise(&full));
-        }
-        Ok(change)
-    }
-
-    fn copy_scratch_protos(&self, id: &str, collection_id: &str) -> Result<(), AppError> {
-        let (_, collection) = self.open_entry(collection_id)?;
-        copy_protos(&self.scratch.protos_dir(id)?, &collection.protos_root())?;
-        Ok(())
-    }
-
-    /// The folder of the proto files of `location`: `<collection>/protos` or the scratch
-    /// request's own folder. Not created; every path inside goes through `paths::resolve`.
-    pub fn protos_root(&self, location: &RequestLocation) -> Result<PathBuf, AppError> {
-        match location {
-            RequestLocation::Scratch { id } => self.scratch.protos_dir(id),
-            RequestLocation::Collection { collection_id, .. } => {
-                Ok(self.open_entry(collection_id)?.1.protos_root())
-            }
-        }
-    }
-
-    /// The display name of the request at `location`, for history labels.
-    pub fn request_name(&mut self, location: &RequestLocation) -> Option<String> {
-        self.read_request(location).ok().map(|doc| doc.name)
     }
 
     pub fn append_history(&self, sent: &Sent<'_>) -> Result<(), AppError> {

@@ -5,9 +5,12 @@ import type {
   RequestDoc,
   RequestKind,
   RequestLocation,
+  ScriptOwner,
+  ScriptPhase,
   ScriptTarget,
   Scripts,
   TreeChange,
+  UnapprovedScripts,
 } from "../../ipc/bindings";
 
 // Thin wrappers over the generated bindings; unit tests `vi.mock` this module.
@@ -39,8 +42,12 @@ export const moveNode = (
 ): Promise<TreeChange> => commands.moveNode(collectionId, path, targetFolder, index);
 export const readRequest = (location: RequestLocation): Promise<RequestDoc> =>
   commands.readRequest(location);
-export const writeRequest = (location: RequestLocation, content: RequestContent): Promise<null> =>
-  commands.writeRequest(location, content);
+/** `expected` is the copy the editor loaded; `null` overwrites whatever is on disk. */
+export const writeRequest = (
+  location: RequestLocation,
+  content: RequestContent,
+  expected: RequestContent | null = null,
+): Promise<null> => commands.writeRequest(location, content, expected);
 
 /** Calls `onChange` with the collection id whenever files change on disk. */
 export async function subscribeCollectionChanged(
@@ -50,6 +57,24 @@ export async function subscribeCollectionChanged(
 }
 export const setScriptsTrusted = (collectionId: string, trusted: boolean): Promise<null> =>
   commands.setScriptsTrusted(collectionId, trusted);
+export const setAddOnly = (collectionId: string, addOnly: boolean): Promise<null> =>
+  commands.setAddOnly(collectionId, addOnly);
 export const readScripts = (target: ScriptTarget): Promise<Scripts> => commands.readScripts(target);
-export const writeScripts = (target: ScriptTarget, scripts: Scripts): Promise<null> =>
-  commands.writeScripts(target, scripts);
+export const writeScripts = (
+  target: ScriptTarget,
+  scripts: Scripts,
+  expected: Scripts | null = null,
+): Promise<null> => commands.writeScripts(target, scripts, expected);
+
+/** Which saved scripts an AI assistant wrote and the user has not approved. */
+export const unapprovedScripts = (owner: ScriptOwner): Promise<UnapprovedScripts> => commands.unapprovedScripts(owner);
+/** `reviewed` is the text the user looked at; the backend refuses it if the file differs. */
+export const approveScript = (owner: ScriptOwner, phase: ScriptPhase, reviewed: string): Promise<null> =>
+  commands.approveScript(owner, phase, reviewed);
+/** Lets requests with secrets go to `hosts`, as listed in an `unapproved_host` error. */
+export const approveHosts = (hosts: string[]): Promise<null> => commands.approveHosts(hosts);
+
+/** Calls `onChange` when another process adds or removes an open collection. */
+export async function subscribeCollectionsChanged(onChange: () => void): Promise<() => void> {
+  return events.collectionsChanged.listen(() => onChange());
+}

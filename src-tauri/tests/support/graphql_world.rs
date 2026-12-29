@@ -66,7 +66,9 @@ pub fn world(base: &str, token: &str) -> World {
 }
 
 pub fn scratch() -> RequestLocation {
-    RequestLocation::Scratch { id: "g".into() }
+    RequestLocation::Scratch {
+        id: "6f1c2f1e-8f0b-4c58-9d5e-0a4f5b1c7d20".into(),
+    }
 }
 
 pub fn new_id() -> String {

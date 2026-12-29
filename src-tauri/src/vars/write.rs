@@ -9,6 +9,7 @@ use super::service::{ScopeData, VarsService};
 use super::types::{SecretEdit, VarScope, Variable, VariableInput};
 use super::vault::SecretChange;
 use crate::error::AppError;
+use crate::store::conflict::changed_on_disk;
 use crate::store::env_model::{
     check_value, check_var_name, VarEntry, VarTable, MAX_VALUE_BYTES, MAX_VARIABLES,
 };
@@ -55,7 +56,39 @@ struct VaultPlan {
     deletes: BTreeSet<String>,
 }
 
+/// Whether the stored variables are still those the editor loaded. `has_secret` is left
+/// out: it says what this machine's vault holds, not what is on disk.
+fn same_variables(disk: &[Variable], expected: &[Variable]) -> bool {
+    let fields = |v: &Variable| {
+        (
+            v.name.clone(),
+            v.value.clone(),
+            v.current.clone(),
+            v.enabled,
+            v.secret,
+        )
+    };
+    disk.iter().map(fields).eq(expected.iter().map(fields))
+}
+
 impl VarsService {
+    /// [`VarsService::write_variables`] unless the scope changed since `expected` was read.
+    pub fn write_variables_if(
+        &self,
+        store: &mut Store,
+        scope: &VarScope,
+        inputs: &[VariableInput],
+        expected: Option<&[Variable]>,
+    ) -> Result<Vec<Variable>, AppError> {
+        let _exclusive = store.exclusive()?;
+        if let Some(expected) = expected {
+            if !same_variables(&self.read_variables(store, scope)?, expected) {
+                return Err(changed_on_disk());
+            }
+        }
+        self.write_variables(store, scope, inputs)
+    }
+
     pub fn write_variables(
         &self,
         store: &mut Store,
@@ -63,6 +96,7 @@ impl VarsService {
         inputs: &[VariableInput],
     ) -> Result<Vec<Variable>, AppError> {
         validate(inputs)?;
+        let _exclusive = store.exclusive()?;
         let old = self.load_scope(store, scope)?;
         let plan = self.plan_vault(&old, inputs)?;
         let table = new_table(&old, inputs);

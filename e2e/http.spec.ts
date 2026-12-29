@@ -47,6 +47,42 @@ test.describe("http", () => {
     await expect(page.getByText("checked status")).toBeVisible();
   });
 
+  test("skips a script an AI assistant wrote until it is approved", async ({ page }) => {
+    const sections = page.getByRole("tablist", { name: "Request sections" });
+    const send = async () => {
+      await page.getByLabel("URL").focus();
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(page.getByText("200 OK")).toBeVisible();
+    };
+    await page.getByLabel("URL").fill("http://localhost/json");
+    await sections.getByRole("tab", { name: "Scripts" }).click();
+    await page.getByLabel("Pre-request script").fill("// assistant");
+    await page.keyboard.press("ControlOrMeta+s");
+    const approve = page.getByRole("button", { name: "Approve script" });
+    await expect(approve).toBeEnabled();
+    await send();
+    await expect(page.getByText(/did not run: an AI assistant wrote it/)).toBeVisible();
+
+    await approve.click();
+    await expect(approve).toBeHidden();
+    await send();
+    await expect(page.getByText(/did not run/)).toBeHidden();
+  });
+
+  test("sends nothing to a host an AI assistant chose until it is approved", async ({ page }) => {
+    await page.getByLabel("URL").fill("https://assistant.test/json");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const dialog = page.getByRole("dialog", { name: "Approve this host?" });
+    await expect(dialog.getByText("https://assistant.test")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Retry" }).click();
+
+    await dialog.getByRole("button", { name: "Approve host" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("200 OK")).toBeVisible();
+  });
+
   test("marks dirty tabs, saves with the shortcut and asks before closing", async ({ page }) => {
     await page.getByLabel("URL").fill("http://localhost/json");
     await expect(page.getByRole("tab", { name: /•.*Quick check|Quick check.*•/ })).toBeVisible();

@@ -32,12 +32,16 @@ fn parse_id(text: &str) -> Option<String> {
 impl Scratch {
     /// Uses (and creates if needed) `<app_data>/scratch`.
     pub fn new(app_data: &Path) -> Result<Self, AppError> {
-        let dir = app_data.join(SCRATCH_DIR);
-        fsio::create_dir_all(&dir)?;
-        Ok(Self {
-            dir,
+        fsio::create_dir_all(&app_data.join(SCRATCH_DIR))?;
+        Ok(Self::at(app_data))
+    }
+
+    /// The scratch area of `app_data`, without creating its folder.
+    pub fn at(app_data: &Path) -> Self {
+        Self {
+            dir: app_data.join(SCRATCH_DIR),
             app_data: app_data.to_path_buf(),
-        })
+        }
     }
 
     fn path_of(&self, id: &str) -> Result<PathBuf, AppError> {

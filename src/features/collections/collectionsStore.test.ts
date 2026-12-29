@@ -135,4 +135,20 @@ describe("collectionsStore", () => {
     emit("c9");
     await vi.waitFor(() => expect(api.readTree).toHaveBeenCalledWith("c9"));
   });
+
+  it("lists the collections again when another process adds one", async () => {
+    let added: () => void = () => {};
+    vi.mocked(api.subscribeCollectionsChanged).mockImplementation(async (onChange) => {
+      added = onChange;
+      return () => {};
+    });
+    vi.mocked(api.subscribeCollectionChanged).mockResolvedValue(() => {});
+    vi.mocked(api.listCollections).mockResolvedValue([makeTree("c1"), makeTree("c2")]);
+    const unlisten = await state().subscribe();
+
+    added();
+
+    await vi.waitFor(() => expect(state().trees.map((t) => t.collection.id)).toEqual(["c1", "c2"]));
+    unlisten();
+  });
 });

@@ -51,6 +51,7 @@ describe("journeyStore", () => {
       steps: 0,
       failures: 0,
       message: "",
+      unapproved_hosts: [],
     };
     vi.mocked(api.runJourney).mockImplementation(async () => {
       expect(useJourneyStore.getState().runs[KEY]).toMatchObject({

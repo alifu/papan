@@ -14,6 +14,8 @@ pub struct CollectionSummary {
     /// False for a collection that came from outside (a Git clone) until the user trusts
     /// it: its scripts do not run.
     pub scripts_trusted: bool,
+    /// True when an AI assistant may only add to it over MCP.
+    pub add_only: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -382,6 +384,15 @@ pub struct ScratchItem {
     pub method: String,
     pub kind: RequestKind,
 }
+
+/// Emitted when another process added or removed an open collection.
+/// TS: `events.collectionsChanged`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct CollectionsChanged {}
+
+/// An assistant added to the pending removals, or the list changed otherwise.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct RemovalsChanged {}
 
 /// Emitted when a collection changed on disk outside the app. TS: `events.collectionChanged`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, tauri_specta::Event)]

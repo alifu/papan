@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useCollectionsStore } from "../features/collections/collectionsStore";
+import { HostApprovalDialog } from "../features/request/HostApprovalDialog";
 import { useEnvStore } from "../features/environments/envStore";
 import { useScratchStore } from "../features/scratch/scratchStore";
 import { useJourneyStore } from "../features/journeys/journeyStore";
@@ -83,6 +84,7 @@ export function AppShell() {
       </div>
       <StatusBar />
       <ShellDialogs />
+      <HostApprovalDialog />
       <ToastHost />
     </div>
   );

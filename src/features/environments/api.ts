@@ -22,8 +22,12 @@ export const deleteEnvironment = (collectionId: string, env: string): Promise<En
 export const selectEnvironment = (collectionId: string, env: string | null): Promise<null> =>
   commands.selectEnvironment(collectionId, env);
 export const readVariables = (scope: VarScope): Promise<Variable[]> => commands.readVariables(scope);
-export const writeVariables = (scope: VarScope, variables: VariableInput[]): Promise<Variable[]> =>
-  commands.writeVariables(scope, variables);
+/** `expected` is the list the editor loaded; `null` overwrites whatever is on disk. */
+export const writeVariables = (
+  scope: VarScope,
+  variables: VariableInput[],
+  expected: Variable[] | null = null,
+): Promise<Variable[]> => commands.writeVariables(scope, variables, expected);
 export const effectiveVariables = (location: RequestLocation): Promise<EffectiveVariable[]> =>
   commands.effectiveVariables(location);
 export const previewTemplate = (location: RequestLocation, text: string): Promise<TemplatePreview> =>

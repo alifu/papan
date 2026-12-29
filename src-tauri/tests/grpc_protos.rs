@@ -8,6 +8,7 @@ mod support;
 use papan_lib::engine::grpc::types::GrpcMethodKind;
 use papan_lib::error::{AppError, ErrorCode};
 use papan_lib::store::types::RequestContent;
+use papan_lib::store::Store;
 use support::grpc_world::{content, fixtures, world, World};
 
 const SYNTAX: &str = "syntax = \"proto3\";\n";
@@ -179,4 +180,21 @@ async fn a_symlink_that_escapes_the_protos_folder_is_refused() {
 
     fails(&w, &["link.proto"]).await;
     fails(&w, &["via.proto"]).await;
+}
+
+#[tokio::test]
+async fn an_import_waits_for_the_store_lock() {
+    let w = world();
+    let picked = w.dir.path().join("picked.proto");
+    std::fs::write(&picked, format!("{SYNTAX}message Picked {{}}\n")).unwrap();
+    let mcp = Store::open_existing(&w.dir.path().join("data")).unwrap();
+    let held = mcp.exclusive().unwrap();
+
+    let busy = w.deps().import(&w.location, picked.clone()).await;
+
+    assert!(busy.unwrap_err().message.contains("busy"));
+    assert!(!w.protos_root().join("picked.proto").exists());
+    drop(held);
+    w.deps().import(&w.location, picked).await.unwrap();
+    assert!(w.protos_root().join("picked.proto").exists());
 }

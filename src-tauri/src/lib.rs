@@ -10,6 +10,7 @@ pub mod interop;
 pub mod ipc;
 pub mod journey;
 pub mod logging;
+pub mod mcp;
 #[cfg(target_os = "macos")]
 mod menu;
 pub mod mock;
@@ -40,6 +41,9 @@ pub fn run() {
             start_logging(app.handle());
             ipc_builder.mount_events(app);
             app.manage(store::StoreState::new(open_store(app.handle())?));
+            if let Some(watcher) = store::commands::watch_registry(app.handle()) {
+                app.manage(watcher);
+            }
             let vault = open_vault(app.handle())?;
             app.manage(open_http_engine(
                 app.handle(),
