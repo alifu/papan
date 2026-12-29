@@ -11,6 +11,8 @@ Papan (Indonesian for "board") is a desktop API client, mock server and journey 
 
 Current version: **0.1.0**.
 
+See the [screenshots](docs/screenshots/README.md#menu).
+
 ## Install
 
 **macOS (Homebrew):**
