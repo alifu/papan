@@ -13,35 +13,6 @@ pub mod wsdl;
 pub mod xml;
 pub mod xsd;
 
-#[cfg(test)]
-pub(crate) mod test_support {
-    /// A WSDL fixture of `tests/fixtures/wsdl`.
-    pub fn fixture(name: &str) -> Vec<u8> {
-        let path = format!("{}/tests/fixtures/wsdl/{name}", env!("CARGO_MANIFEST_DIR"));
-        std::fs::read(&path).unwrap_or_else(|error| panic!("{path}: {error}"))
-    }
-
-    /// The model of fixture documents read in order; an `include`d document takes the
-    /// namespace its includer gave it.
-    pub fn model_of(names: &[&str]) -> (super::model::WsdlModel, Vec<String>) {
-        use super::wsdl::{imports, Definitions};
-        use super::xml::{decode, parse, XmlLimits, MAX_DOCUMENT_BYTES};
-        let mut definitions = Definitions::default();
-        let mut chameleons = std::collections::HashMap::new();
-        for name in names {
-            let text = decode(&fixture(name), MAX_DOCUMENT_BYTES).unwrap();
-            let document = parse(&text, XmlLimits::default()).unwrap();
-            let base = name.rsplit('/').next().unwrap_or(name);
-            let chameleon: Option<String> = chameleons.get(base).cloned().flatten();
-            definitions.read(&document, chameleon.as_deref()).unwrap();
-            for import in imports(&document) {
-                chameleons.insert(import.location.clone(), import.chameleon.clone());
-            }
-        }
-        definitions.resolve().unwrap()
-    }
-}
-
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -118,4 +89,33 @@ pub struct SoapTemplate {
     pub action: String,
     pub address: String,
     pub envelope: String,
+}
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    /// A WSDL fixture of `tests/fixtures/wsdl`.
+    pub fn fixture(name: &str) -> Vec<u8> {
+        let path = format!("{}/tests/fixtures/wsdl/{name}", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read(&path).unwrap_or_else(|error| panic!("{path}: {error}"))
+    }
+
+    /// The model of fixture documents read in order; an `include`d document takes the
+    /// namespace its includer gave it.
+    pub fn model_of(names: &[&str]) -> (super::model::WsdlModel, Vec<String>) {
+        use super::wsdl::{imports, Definitions};
+        use super::xml::{decode, parse, XmlLimits, MAX_DOCUMENT_BYTES};
+        let mut definitions = Definitions::default();
+        let mut chameleons = std::collections::HashMap::new();
+        for name in names {
+            let text = decode(&fixture(name), MAX_DOCUMENT_BYTES).unwrap();
+            let document = parse(&text, XmlLimits::default()).unwrap();
+            let base = name.rsplit('/').next().unwrap_or(name);
+            let chameleon: Option<String> = chameleons.get(base).cloned().flatten();
+            definitions.read(&document, chameleon.as_deref()).unwrap();
+            for import in imports(&document) {
+                chameleons.insert(import.location.clone(), import.chameleon.clone());
+            }
+        }
+        definitions.resolve().unwrap()
+    }
 }
