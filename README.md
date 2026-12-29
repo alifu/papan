@@ -45,7 +45,7 @@ A map of which file backs each screen is in [docs/CODE-MAP.md](docs/CODE-MAP.md)
 
 ## AI assistants (MCP)
 
-`papan mcp` lets an MCP-capable AI assistant read the collections open in Papan and create or update their requests, folders, environments, variables, `.proto` files and scripts. It talks over stdio, opens no window or port, and cannot send requests, trust collections or approve scripts and hosts. It can only ask you to remove items, which you confirm in Papan. MCP is not in any released version yet.
+`papan mcp` lets an MCP-capable AI assistant read the collections open in Papan and create or update their requests, folders, environments, variables, `.proto` files and scripts. It talks over stdio, opens no window or port, and cannot send requests, trust collections or approve scripts and hosts. It can only ask you to remove items, which you confirm in Papan. It is available from version 0.2.0.
 
 For setup (Claude Code and Claude Desktop), the tool list, what you approve in Papan, and limits, see [docs/MCP.md](docs/MCP.md).
 

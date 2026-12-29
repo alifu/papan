@@ -162,6 +162,5 @@ The base URL and the way path parameters are written do not count. When several 
 
 ## Limits
 
-- **Not released.** MCP is only on the `feat/mcp-server` branch. No released version includes it.
 - **Secrets under neutral names may be visible.** Masking goes by name and pattern. Mark variables that hold secrets as secret.
 - **Scripts from Git or file edits are not held.** Only scripts written through MCP wait for approval. A script that arrives by a Git pull or that the assistant, or anyone, edits directly in the files is not held. The same applies to hosts: direct file edits and Git pulls are not covered by the host approval.
