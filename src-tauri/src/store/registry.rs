@@ -221,15 +221,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut registry = Registry::load(dir.path());
         for n in 0..=MAX_CLOSED {
-            let entry = registry.add(Path::new(&format!("/c{n}"))).unwrap();
+            let entry = registry.add(&abs(&format!("c{n}"))).unwrap();
             registry.remove(&entry.id).unwrap();
         }
 
         assert_eq!(registry.closed.len(), MAX_CLOSED);
-        assert_eq!(
-            registry.closed[0].path,
-            Path::new(&format!("/c{MAX_CLOSED}"))
-        );
+        assert_eq!(registry.closed[0].path, abs(&format!("c{MAX_CLOSED}")));
     }
 
     #[test]
