@@ -2,7 +2,7 @@
 
 `papan mcp` lets an AI assistant that supports the Model Context Protocol (MCP) read the collections open in Papan and write to them. It talks over stdio, opens no window or port, and works whether or not the app is running.
 
-**Status:** MCP is not in any released version yet. It exists only on the `feat/mcp-server` branch; the `v0.1.0` tag does not include it.
+**Status:** MCP is available from version 0.2.0.
 
 ## Setup
 
