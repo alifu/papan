@@ -170,8 +170,9 @@ fn should_stop(stop: &Stop, cancel: &CancelFlag, deadline: Instant) -> bool {
 }
 
 /// Runs promise reactions queued by the script, within the same limits.
+/// A drain stops at a job that fails; that failure is ignored and the rest still run.
 fn run_jobs(ctx: &Ctx<'_>, stop: &Stop, cancel: &CancelFlag, deadline: Instant) {
-    while !should_stop(stop, cancel, deadline) && ctx.execute_pending_job() {}
+    while !should_stop(stop, cancel, deadline) && ctx.drain_jobs().is_err() {}
 }
 
 fn eval<'js>(

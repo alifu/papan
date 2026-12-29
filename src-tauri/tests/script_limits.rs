@@ -186,6 +186,8 @@ fn slow_paths_inside_the_engine_are_interrupted_too() {
     for (label, source) in [
         ("regex backtracking", "/^(a+)+$/.test('a'.repeat(64) + 'b')"),
         ("promise chain", "(function again() { Promise.resolve().then(again); })()"),
+        ("chain that reschedules on failure", "(function again() { Promise.resolve().then(again).then(again, again); })()"),
+        ("chain rescheduled before it fails", "(function again() { queueMicrotask(again); for (let i = 0; i < 100; i++) {} })()"),
         ("inside pm.test", "pm.test('spin', () => { for (;;) {} })"),
         ("getter on the thrown error", "const e = new Error('x'); Object.defineProperty(e, 'name', { get() { for (;;) {} } }); throw e;"),
         ("sort comparator", "[3, 2, 1].sort(() => { for (;;) {} })"),
@@ -203,6 +205,14 @@ fn slow_paths_inside_the_engine_are_interrupted_too() {
         assert_eq!(error.kind, expected, "{label}: {}", error.message);
         assert!(report.tests.is_empty(), "{label}");
     }
+}
+
+#[test]
+fn a_failed_microtask_does_not_stop_the_ones_queued_after_it() {
+    assert_eq!(
+        lines("queueMicrotask(() => { throw new Error('boom'); }); queueMicrotask(() => console.log('next'));"),
+        vec!["next"]
+    );
 }
 
 #[test]
