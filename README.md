@@ -9,7 +9,7 @@ Papan (Indonesian for "board") is a desktop API client, mock server and journey 
 - **Journeys:** draw API calls as connected nodes on a canvas and run them end to end.
 - **Themes:** light and dark.
 
-Current version: **0.1.0**.
+Current version: **0.2.0**.
 
 See the [screenshots](docs/screenshots/README.md#menu).
 
